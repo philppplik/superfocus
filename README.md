@@ -34,15 +34,15 @@ control: `N` new task, `F` focus, `Ctrl/Cmd+Enter` complete in focus,
 
 | Today | Plan |
 | --- | --- |
-| ![Today](screenshots/01-heute.png) | ![Plan](screenshots/02-plan.png) |
+| ![Today](screenshots/01-today.png) | ![Plan](screenshots/02-plan.png) |
 
 | Calendar | Focus |
 | --- | --- |
-| ![Calendar](screenshots/08-kalender.png) | ![Focus](screenshots/03-fokus.png) |
+| ![Calendar](screenshots/08-calendar.png) | ![Focus](screenshots/03-focus.png) |
 
 | Goals | Review |
 | --- | --- |
-| ![Goals](screenshots/04-ziele.png) | ![Review](screenshots/05-rueckblick.png) |
+| ![Goals](screenshots/04-goals.png) | ![Review](screenshots/05-review.png) |
 
 ## Web version (every device)
 

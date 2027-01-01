@@ -72,10 +72,11 @@ cp app.blood views.blood main.blood app_tests.blood package.blood README.md LICE
 [[ -f package.lock ]] && cp package.lock .pkg-source/superfocus/
 mkdir -p .pkg-source/superfocus/web .pkg-source/superfocus/screenshots .pkg-source/superfocus/docs .pkg-source/superfocus/wiki .pkg-source/superfocus/.github/workflows
 cp web/build-web.sh web/index.html web/storage.js web/exports.blood .pkg-source/superfocus/web/
-cp screenshots/0*.png .pkg-source/superfocus/screenshots/
+cp screenshots/*.png .pkg-source/superfocus/screenshots/
 cp docs/*.md .pkg-source/superfocus/docs/
 cp wiki/*.md .pkg-source/superfocus/wiki/
-cp .github/workflows/*.yml .github/pull_request_template.md .pkg-source/superfocus/.github/workflows/ 2>/dev/null || true
+cp -R site brand .pkg-source/superfocus/
+cp .github/workflows/*.yml .pkg-source/superfocus/.github/workflows/ 2>/dev/null || true
 cp .github/pull_request_template.md .pkg-source/superfocus/.github/
 cp -R src-tauri .pkg-source/superfocus/
 rm -rf .pkg-source/superfocus/src-tauri/target .pkg-source/superfocus/src-tauri/gen

@@ -90,3 +90,29 @@ requirement was a genuinely free resource. Listed for completeness.
 2. Sync code model (accountless, recommended) versus email login.
 3. Whether sync ships for everyone on the public Pages app or
    starts as his personal instance.
+
+## More free options checked 2027-01-02
+
+- Firebase Spark: no card, no expiry, 1 GiB Firestore, 50k reads
+  and 20k writes per day, auth included, no pause. Cloud Functions
+  and Storage need the paid Blaze plan, so sync would talk to
+  Firestore directly with security rules instead of an API layer.
+  Quotas are per project. Strong second option, Google lock-in.
+- Convex Free: 1M function calls per month, 0.5 GB database, 1 GB
+  files, no documented pause, reactive sync built in. TypeScript
+  backend, smaller storage, pay-as-you-go above the free amounts
+  means a card decision later.
+- Oracle Cloud Always Free: a real free VPS, ARM 2 OCPU / 12 GB
+  (halved in June 2026 from 4/24), 200 GB disk, 10 TB egress, no
+  expiry. Catches: card at signup, idle instances under 20 percent
+  utilization for 7 days can be reclaimed, capacity in the home
+  region is not guaranteed, and you administer the server yourself.
+- Appwrite Cloud Free: 2 projects, 2 GB storage, auth and
+  functions, but pauses after a week without console activity and
+  deletes after 90 days paused. Same trap as Supabase.
+- Render/Railway/Heroku style free tiers: expire after 30 days or
+  run on small monthly credit. Not consistently free.
+
+Ranking for Superfocus stays: Cloudflare Workers + D1 first,
+Firebase Spark second, Neon plus a Worker third, Oracle if a real
+free VPS is ever wanted for several projects at once.

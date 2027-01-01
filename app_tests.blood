@@ -1,0 +1,384 @@
+namespace superfocus
+
+priv fn apply(mut s: Model, move msg: Msg) {
+    let _ = on(mut s, move msg, ui.Cmds.new())
+}
+
+test "timer and hour formatting" {
+    assert fmt_timer(0) == "00:00"
+    assert fmt_timer(2160) == "36:00"
+    assert fmt_timer(3600) == "1:00:00"
+    assert fmt_timer(3723) == "1:02:03"
+    assert fmt_hours(12960) == "3.6"
+    assert fmt_hours(56880) == "15.8"
+    assert fmt_clock(750) == "12:30"
+}
+
+test "seed sums are coherent" {
+    let s = seed_model(4)
+    assert today_secs(s) == 12960
+    assert week_total_secs(s) == 56880
+    assert goal_week_secs(s, 1) == 33180
+    assert goal_week_secs(s, 2) == 7560
+    assert goal_week_secs(s, 3) == 8640
+    assert goal_week_secs(s, 4) == 5700
+}
+
+test "add, toggle and delete a task" {
+    let s = seed_model(4)
+    let before = s.tasks.len()
+    apply(mut s, Msg.SetDraft("  New task  "))
+    apply(mut s, Msg.AddTask)
+    assert s.tasks.len() == before + 1
+    assert s.draft == ""
+    let added = s.tasks[s.tasks.len() - 1].clone()
+    assert added.title == "New task"
+    assert added.day == 4i64
+    apply(mut s, Msg.ToggleDone(added.id))
+    assert task_at(s, added.id).done
+    apply(mut s, Msg.DeleteTask(added.id))
+    assert s.tasks.len() == before
+    assert task_at(s, added.id).id == 0
+}
+
+test "empty drafts add nothing" {
+    let s = seed_model(4)
+    let before = s.tasks.len()
+    apply(mut s, Msg.SetDraft("   "))
+    apply(mut s, Msg.AddTask)
+    assert s.tasks.len() == before
+}
+
+test "move a task between days and stop at the edges" {
+    let s = seed_model(4)
+    apply(mut s, Msg.MoveTask(19, 0))
+    assert task_at(s, 19).day == 4i64
+    apply(mut s, Msg.MoveTask(19, 1))
+    apply(mut s, Msg.MoveTask(19, 1))
+    apply(mut s, Msg.MoveTask(19, 1))
+    assert task_at(s, 19).day == 6i64
+    apply(mut s, Msg.MoveTask(11, 0))
+    assert task_at(s, 11).day == -1i64
+    apply(mut s, Msg.MoveTask(11, 0))
+    assert task_at(s, 11).day == -1i64
+    apply(mut s, Msg.MoveTask(11, 1))
+    assert task_at(s, 11).day == 0i64
+}
+
+test "timer ticks only for the current generation" {
+    let s = seed_model(4)
+    apply(mut s, Msg.PlayPause(3))
+    assert s.running_id == 3
+    let g = s.gen
+    apply(mut s, Msg.Tick(g))
+    apply(mut s, Msg.Tick(g))
+    assert task_at(s, 3).secs == 2
+    apply(mut s, Msg.PlayPause(3))
+    assert s.running_id == 0
+    apply(mut s, Msg.Tick(g))
+    assert task_at(s, 3).secs == 2
+}
+
+test "focus complete marks the task done and returns" {
+    let s = seed_model(4)
+    apply(mut s, Msg.OpenFocus(3))
+    assert s.view == 3
+    assert s.running_id == 3
+    apply(mut s, Msg.FocusComplete)
+    assert task_at(s, 3).done
+    assert s.running_id == 0
+    assert s.view == 0
+}
+
+test "goals can be added and archived" {
+    let s = seed_model(4)
+    apply(mut s, Msg.SetGoalDraft("Publish a book"))
+    apply(mut s, Msg.PickColor(5))
+    apply(mut s, Msg.AddGoal)
+    assert s.goals.len() == 5
+    assert s.goals[4].name == "Publish a book"
+    assert s.goals[4].color == 5
+    apply(mut s, Msg.ArchiveGoal(1))
+    assert s.goals[0].archived
+}
+
+test "week goal steps within bounds" {
+    let s = seed_model(4)
+    apply(mut s, Msg.WeekGoalStep(1))
+    assert s.week_goal_h == 21
+    apply(mut s, Msg.WeekGoalStep(0))
+    apply(mut s, Msg.WeekGoalStep(0))
+    assert s.week_goal_h == 19
+}
+
+test "json roundtrip keeps goals and tasks" {
+    let s = seed_model(4)
+    let json = std.json.encode(to_doc(s))
+    let back: Option<Doc> = try std.json.decode<Doc>(json)
+    assert back is .Some(_)
+    if back is .Some(doc) {
+        assert doc.goals.len() == 4
+        assert doc.tasks.len() == s.tasks.len()
+        assert doc.tasks[0].title == "Draft the next chapter"
+        assert doc.week_goal_h == 20
+    }
+}
+
+test "calendar math for january 2027" {
+    assert days_in_month(2027, 1) == 31
+    assert days_in_month(2027, 2) == 28
+    assert days_in_month(2028, 2) == 29
+    assert days_in_month(2027, 4) == 30
+    // January 1, 2027 is a Friday (Mon=0 -> 4), February 1, 2027 a Monday.
+    assert weekday_of(2027, 1, 1) == 4
+    assert weekday_of(2027, 1, 31) == 6
+    assert weekday_of(2027, 2, 1) == 0
+    assert weekday_of(2026, 12, 28) == 0
+    assert days_from_civil(2027, 1, 1) - days_from_civil(2026, 12, 28) == 4
+}
+
+test "calendar navigation and day pick" {
+    let s = seed_model(4)
+    apply(mut s, Msg.Nav(2))
+    assert s.view == 2
+    let (y0, m0) = cal_year_month(s)
+    assert y0 == 2027 && m0 == 1
+    apply(mut s, Msg.CalStep(1))
+    let (y1, m1) = cal_year_month(s)
+    assert y1 == 2027 && m1 == 2
+    apply(mut s, Msg.CalStep(0))
+    apply(mut s, Msg.CalStep(0))
+    let (y2, m2) = cal_year_month(s)
+    assert y2 == 2026 && m2 == 12
+    apply(mut s, Msg.CalStep(2))
+    assert s.cal_offset == 0
+    apply(mut s, Msg.CalDay(4))
+    assert s.view == 0
+    apply(mut s, Msg.Nav(2))
+    apply(mut s, Msg.CalDay(5))
+    assert s.view == 1
+}
+
+test "nav indices with calendar" {
+    let s = seed_model(4)
+    apply(mut s, Msg.Nav(3))
+    assert s.view == 3
+    apply(mut s, Msg.Escape)
+    assert s.view == 0
+    apply(mut s, Msg.Nav(5))
+    assert s.view == 5
+    apply(mut s, Msg.FocusKey)
+    assert s.view == 3
+    apply(mut s, Msg.Back)
+    assert s.view == 5
+}
+
+test "week list holds tasks without a day" {
+    let s = seed_model(4)
+    let before = s.tasks.len()
+    apply(mut s, Msg.SetWeekDraft("Prepare the talk"))
+    apply(mut s, Msg.PickEstimate(90))
+    apply(mut s, Msg.AddWeekTask)
+    assert s.tasks.len() == before + 1
+    let added = s.tasks[s.tasks.len() - 1].clone()
+    assert added.day == -1i64
+    assert added.estimate_min == 90
+    apply(mut s, Msg.PlaceTask(added.id, 2))
+    assert task_at(s, added.id).day == 2i64
+    apply(mut s, Msg.CycleEstimate(added.id))
+    assert task_at(s, added.id).estimate_min == 120
+}
+
+test "outcomes are capped at three and linked to goals" {
+    let s = seed_model(4)
+    assert s.week_plan.outcomes.len() == 3
+    apply(mut s, Msg.OpenRitual(1))
+    assert s.ritual == 1
+    apply(mut s, Msg.SetOutcomeDraft(0, "New outcome"))
+    apply(mut s, Msg.SaveOutcomes)
+    assert s.week_plan.outcomes.len() == 3
+    assert s.week_plan.outcomes[0].title == "New outcome"
+    apply(mut s, Msg.OutcomeState(s.week_plan.outcomes[0].id, 1))
+    assert s.week_plan.outcomes[0].state == 1
+    apply(mut s, Msg.CycleOutcomeLink(41))
+    assert task_at(s, 41).outcome_id == 32
+}
+
+test "capacity sums estimates and budgets" {
+    let s = seed_model(4)
+    // Seed open estimates: today 90+60+60+30, Thu 30, Sun 30,
+    // week list 120+30+15.
+    assert planned_min(s) == 465
+    assert budget_total_min(s) == 1020
+    assert budget_min(s, 1) == 480
+    apply(mut s, Msg.BudgetStep(1, 1))
+    assert budget_min(s, 1) == 510
+    apply(mut s, Msg.BudgetStep(1, 0))
+    apply(mut s, Msg.BudgetStep(1, 0))
+    assert budget_min(s, 1) == 450
+    assert fmt_min(90) == "1 h 30 min"
+    assert fmt_min(45) == "45 min"
+}
+
+test "carry over is an explicit decision" {
+    let s = seed_model(4)
+    assert leftover_count(s) == 1
+    apply(mut s, Msg.LeftoverAction(17, 0))
+    assert task_at(s, 17).day == 4i64
+    assert leftover_count(s) == 0
+    apply(mut s, Msg.CarryTask(41, 1))
+    assert task_at(s, 41).day == -2i64
+    apply(mut s, Msg.CarryTask(42, 2))
+    assert task_at(s, 42).id == 0
+    apply(mut s, Msg.CarryTask(43, 0))
+    assert task_at(s, 43).day == -1i64
+}
+
+test "old documents without weekly fields still load" {
+    let json = "{\"goals\":[{\"id\":1,\"name\":\"G\",\"color\":0,\"archived\":false,\"base_secs\":0}],\"tasks\":[{\"id\":9,\"title\":\"Old task\",\"goal_id\":1,\"day\":2,\"done\":false,\"secs\":60,\"start_min\":0,\"dur_min\":0}],\"next_id\":10,\"week_goal_h\":20,\"dark\":true,\"week_secs\":[0,0,0,0,0,0,0],\"other_secs\":0}"
+    let back: Option<Doc> = try std.json.decode<Doc>(json)
+    assert back is .Some(_)
+    if back is .Some(doc) {
+        assert doc.tasks.len() == 1
+        assert doc.tasks[0].day == 2i64
+        assert doc.tasks[0].estimate_min == 0
+        assert doc.tasks[0].outcome_id == 0
+        assert doc.week_plan.outcomes.len() == 0
+        assert doc.week_records.len() == 0
+        assert doc.onboarded
+        assert doc.settings.outcome_limit == 5
+        assert doc.settings.ritual_timing == 0
+        let s = seed_model(4)
+        apply_doc(mut s, move doc)
+        assert s.tasks.len() == 1
+        assert planned_min(s) == 0
+    }
+}
+
+test "weekly json roundtrip keeps plan and records" {
+    let s = seed_model(4)
+    apply(mut s, Msg.OpenRitual(2))
+    apply(mut s, Msg.FinishRitual)
+    assert s.week_plan.reviewed
+    assert s.week_records.len() == 1
+    let json = std.json.encode(to_doc(s))
+    let back: Option<Doc> = try std.json.decode<Doc>(json)
+    assert back is .Some(_)
+    if back is .Some(doc) {
+        assert doc.week_plan.outcomes.len() == 3
+        assert doc.week_plan.budgets.len() == 4
+        assert doc.week_records.len() == 1
+        assert doc.week_records[0].week_start == "2026-12-28"
+    }
+}
+
+test "week rollover archives and asks, never silently moves" {
+    let s = seed_model(4)
+    s.doc_loaded = true
+    rollover(mut s, move "2027-01-04")
+    assert s.week_records.len() == 1
+    assert s.week_plan.week_start == "2027-01-04"
+    assert !s.week_plan.planned
+    assert s.ritual == 1
+    assert s.ritual_step == 1
+    // Open tasks are untouched until the user decides.
+    assert task_at(s, 41).day == -1i64
+    rollover(mut s, move "2027-01-04")
+    assert s.week_records.len() == 1
+    assert monday_iso(2027, 1, 1) == "2026-12-28"
+    assert monday_iso(2027, 1, 4) == "2027-01-04"
+    assert monday_iso(2027, 3, 1) == "2027-03-01"
+}
+
+test "ritual steps advance and finish into plan" {
+    let s = seed_model(4)
+    apply(mut s, Msg.OpenRitual(1))
+    for _i in 0..5u64 { apply(mut s, Msg.RitualStep(1)) }
+    assert s.ritual_step == 5
+    apply(mut s, Msg.RitualStep(1))
+    assert s.ritual_step == 5
+    apply(mut s, Msg.FinishRitual)
+    assert s.ritual == 0
+    assert s.view == 1
+    assert s.week_plan.planned
+}
+
+test "settings persist and shape capacity and outcomes" {
+    let s = seed_model(4)
+    apply(mut s, Msg.SetRitualTiming(1))
+    apply(mut s, Msg.SetOutcomeLimit(3))
+    assert outcome_limit(s) == 3
+    apply(mut s, Msg.SetOutcomeLimit(0))
+    assert outcome_limit(s) == 5
+    apply(mut s, Msg.ToggleOutcomeLink)
+    assert !s.settings.outcome_goal_link
+    apply(mut s, Msg.SetBudgetMode(2))
+    assert capacity_min(s) == 1200
+    apply(mut s, Msg.CapacityDayStep(5, 1))
+    assert s.settings.capacity_custom
+    assert capacity_min(s) == (4 + 4 + 4 + 4 + 4 + 3 + 2) * 60
+    let json = std.json.encode(to_doc(s))
+    let back: Option<Doc> = try std.json.decode<Doc>(json)
+    assert back is .Some(_)
+    if back is .Some(doc) {
+        assert doc.settings.ritual_timing == 1
+        assert doc.settings.budget_mode == 2
+        assert doc.settings.capacity_day_h[5] == 3
+    }
+}
+
+test "onboarding finish with own goal starts clean" {
+    let s = seed_model(4)
+    assert !s.onboarded
+    apply(mut s, Msg.SetOnboardName("Philipp"))
+    apply(mut s, Msg.SetOnboardGoal("Grow my project"))
+    for _i in 0..9u64 { apply(mut s, Msg.OnboardStep(1)) }
+    assert s.onboard_step == 9
+    apply(mut s, Msg.OnboardFinish)
+    assert s.onboarded
+    assert s.goals.len() == 1
+    assert s.goals[0].name == "Grow my project"
+    assert s.tasks.len() == 0
+    assert s.settings.name == "Philipp"
+    apply(mut s, Msg.RestartOnboarding)
+    assert !s.onboarded
+    apply(mut s, Msg.OnboardSkip)
+    assert s.onboarded
+    assert s.goals.len() == 1
+}
+
+test "onboarding skip keeps samples and hints stay dismissed" {
+    let s = seed_model(4)
+    apply(mut s, Msg.OnboardSkip)
+    assert s.onboarded
+    assert s.goals.len() == 4
+    assert !hint_seen(s, "week-list")
+    apply(mut s, Msg.DismissHint("week-list"))
+    assert hint_seen(s, "week-list")
+    let json = std.json.encode(to_doc(s))
+    let back: Option<Doc> = try std.json.decode<Doc>(json)
+    if back is .Some(doc) {
+        assert doc.onboarded
+        assert doc.dismissed_hints.len() == 1
+    }
+}
+
+test "someday tasks wait below the week list" {
+    let s = seed_model(4)
+    apply(mut s, Msg.CarryTask(41, 1))
+    assert task_at(s, 41).day == -2i64
+    assert planned_min(s) == 465 - 120
+    apply(mut s, Msg.MoveTask(41, 1))
+    assert task_at(s, 41).day == -1i64
+}
+
+test "outcome reflection is stored" {
+    let s = seed_model(4)
+    apply(mut s, Msg.SetReflection(31, "Shipped late but shipped."))
+    assert s.week_plan.outcomes[0].reflection == "Shipped late but shipped."
+    let json = std.json.encode(to_doc(s))
+    let back: Option<Doc> = try std.json.decode<Doc>(json)
+    if back is .Some(doc) {
+        assert doc.week_plan.outcomes[0].reflection == "Shipped late but shipped."
+    }
+}

@@ -48,6 +48,19 @@ All masters are SVG in `brand/`, with PNG exports next to them:
 - `construction` (grid sheet), `brand-board` and `social-banner`
   (mockups)
 
+- `app-icon-dark`, `app-icon-light`, `signet-on-iris`, `avatar`,
+  `avatar-iris`
+- `lockup-stacked-dark`, `lockup-stacked-light`, `wordmark-dark`,
+  `wordmark-light`, `wordmark-mono-black`, `wordmark-mono-white`
+- `pattern-dark`, `pattern-light` (aperture grid)
+- `og-image` (1200x630) and `github-social-preview` (1280x640)
+
+The public site in `site/` (landing page, privacy, imprint, presskit)
+ships these assets under `site/assets/` and is deployed to GitHub Pages
+at `/`, with the web app under `/app/`; see
+[deployment.md](deployment.md). The presskit page is the public brand
+guide.
+
 Mono variants are plain black and plain white with no tint. The signet
 must work in mono first; color is an enhancement, never a requirement.
 

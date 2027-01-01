@@ -18,6 +18,7 @@ let wasm = null
 let handle = 0n
 let lastSaved = null
 let saveTimer = 0
+let clockTimer = 0
 
 function hint(text) {
   const el = document.getElementById('storage-hint')
@@ -125,6 +126,13 @@ function setToday(hasSavedDoc) {
       )))
 }
 
+function setClock() {
+  if (!wasm || !handle) return
+  if (typeof wasm.read_surface_superfocus_time !== 'function') return
+  const now = new Date()
+  wasm.read_surface_superfocus_time(handle, BigInt(now.getHours()), BigInt(now.getMinutes()))
+}
+
 function openWithStorage(exports, width, height, reducedFlag) {
   wasm = exports
   handle = exports.open_surface(width, height, reducedFlag)
@@ -139,6 +147,8 @@ function openWithStorage(exports, width, height, reducedFlag) {
   } catch (err) {
     console.warn('Superfocus: saved state could not be loaded', err)
   }
+  setClock()
+  clockTimer = setInterval(setClock, 60000)
   // Save regularly (timer seconds included) and when leaving the page.
   saveTimer = setInterval(saveNow, 2000)
   addEventListener('beforeunload', saveNow)
@@ -153,6 +163,7 @@ if (resetButton) {
   resetButton.addEventListener('click', () => {
     if (!confirm('Delete the saved Superfocus data in this browser and restart with the sample data?')) return
     clearInterval(saveTimer)
+    clearInterval(clockTimer)
     lastSaved = null
     try {
       localStorage.removeItem(STORAGE_KEY)

@@ -190,3 +190,72 @@ footer { border-top: 1px solid var(--line-soft); padding: 48px 0 56px; }
   .nav nav a[href="#screenshots"] { display: none; }
   .facts th { width: 140px; }
 }
+
+/* Icons (Lucide via Iconify, inline SVG) */
+.icon { width: 24px; height: 24px; flex: none; }
+.icon-btn { width: 17px; height: 17px; vertical-align: -3px; }
+.card-icon {
+  width: 46px; height: 46px; border-radius: 14px; margin-bottom: 20px;
+  display: flex; align-items: center; justify-content: center;
+  color: var(--iris-light); background: rgba(139, 137, 255, 0.08);
+  border: 1px solid var(--line-soft);
+}
+.step-icon {
+  position: relative; display: inline-flex; align-items: center; justify-content: center;
+  width: 46px; height: 46px; border-radius: 14px; margin-bottom: 18px;
+  color: var(--iris-light); background: rgba(139, 137, 255, 0.08);
+  border: 1px solid var(--line-soft);
+}
+.step-num {
+  position: absolute; top: -8px; right: -8px; width: 20px; height: 20px;
+  border-radius: 50%; background: var(--iris); color: #fff;
+  font-size: 12px; font-weight: 650; display: flex; align-items: center; justify-content: center;
+}
+.btn, .nav .cta { display: inline-flex; align-items: center; gap: 8px; }
+.faq summary { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 44px; }
+.faq summary::after { content: none; }
+.icon-faq { width: 20px; height: 20px; color: var(--faint); transition: transform 0.2s ease; }
+.faq details[open] .icon-faq { transform: rotate(180deg); }
+.foot nav a, .nav nav a { display: inline-flex; align-items: center; min-height: 40px; }
+
+/* Responsive refinements */
+@media (max-width: 1024px) {
+  .grid { grid-template-columns: repeat(2, 1fr); }
+  .steps { grid-template-columns: repeat(3, 1fr); gap: 24px; }
+}
+@media (max-width: 860px) {
+  .grid { grid-template-columns: 1fr 1fr; }
+  .steps { grid-template-columns: 1fr; gap: 32px; }
+  .hero p.lead { font-size: 18px; }
+  .shot { margin-top: 48px; border-radius: 14px; }
+  .page { padding: 52px 0 64px; }
+  .facts th, .facts td { padding: 11px 12px 11px 0; overflow-wrap: anywhere; }
+}
+@media (max-width: 640px) {
+  body { font-size: 16px; }
+  .wrap { padding: 0 20px; }
+  .grid { grid-template-columns: 1fr; }
+  .card { padding: 24px; }
+  .hero { padding: 52px 0 48px; }
+  .hero .signet { width: 60px; height: 60px; margin-bottom: 28px; }
+  .hero h1 { font-size: clamp(36px, 11vw, 48px); }
+  section { padding: 56px 0; }
+  section .sub { font-size: 17px; margin-bottom: 40px; }
+  .actions { flex-direction: column; align-items: stretch; max-width: 420px; margin: 0 auto; }
+  .btn { justify-content: center; min-height: 50px; }
+  .nav { padding-top: 14px; padding-bottom: 14px; }
+  .foot { flex-direction: column; gap: 20px; }
+  .foot nav { gap: 8px 20px; }
+  .assets, .swatches { grid-template-columns: 1fr; }
+  .asset .meta { flex-wrap: wrap; }
+  .facts th { width: 118px; }
+}
+@media (max-width: 380px) {
+  .wrap { padding: 0 16px; }
+  .brand { font-size: 18px; }
+  .nav nav { gap: 6px 16px; }
+  .nav .cta { padding: 8px 14px; }
+  .card { padding: 22px; }
+}
+.btn { text-align: center; }
+@media (max-width: 380px) { .btn { padding: 13px 18px; font-size: 15px; } }

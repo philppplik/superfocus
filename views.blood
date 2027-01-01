@@ -149,6 +149,153 @@ priv fn bar(mut v: ui.View<Msg>, p: Pal, key: str, ratio: f32, w: f32, h: f32, c
     }
 }
 
+// Lucide-style stroke icons (Iconify lucide set geometry, 24 grid),
+// drawn on canvas: lines, arcs and beziers only, one ink color.
+// Kinds: 0 target, 1 list, 2 calendar, 3 timer, 4 flag, 5 chart,
+// 6 search, 7 settings, 8 sun, 9 moon, 10 plus, 11 check, 12 x,
+// 13 chevron-left, 14 chevron-right, 15 play, 16 pause.
+priv fn pt24(x: f32, y: f32, k: f32) -> ui.canvas.Pt { ui.canvas.Pt.new(x * k, y * k) }
+
+priv fn icon(mut v: ui.View<Msg>, key: str, kind: u64, size: f32, ink: ui.Color) {
+    v.canvas(key, ui.Size { w: size, h: size }, |mut c, _| {
+        let k = size / 24.0
+        let st = ui.canvas.StrokeStyle { width: 1.9 * k, ink }
+        match kind {
+            0 => {
+                c.arc(pt24(12.0, 12.0, k), 9.0 * k, 0.0, 6.2832, st)
+                c.arc(pt24(12.0, 12.0, k), 5.0 * k, 0.0, 6.2832, st)
+                c.arc(pt24(12.0, 12.0, k), 1.2 * k, 0.0, 6.2832, st)
+            }
+            1 => {
+                c.line(pt24(8.0, 6.0, k), pt24(21.0, 6.0, k), st)
+                c.line(pt24(8.0, 12.0, k), pt24(21.0, 12.0, k), st)
+                c.line(pt24(8.0, 18.0, k), pt24(21.0, 18.0, k), st)
+                c.line(pt24(3.5, 6.0, k), pt24(4.5, 6.0, k), st)
+                c.line(pt24(3.5, 12.0, k), pt24(4.5, 12.0, k), st)
+                c.line(pt24(3.5, 18.0, k), pt24(4.5, 18.0, k), st)
+            }
+            2 => {
+                c.line(pt24(5.0, 4.0, k), pt24(19.0, 4.0, k), st)
+                c.line(pt24(19.0, 4.0, k), pt24(19.0, 20.0, k), st)
+                c.line(pt24(19.0, 20.0, k), pt24(5.0, 20.0, k), st)
+                c.line(pt24(5.0, 20.0, k), pt24(5.0, 4.0, k), st)
+                c.line(pt24(3.0, 9.5, k), pt24(21.0, 9.5, k), st)
+                c.line(pt24(8.0, 2.0, k), pt24(8.0, 6.0, k), st)
+                c.line(pt24(16.0, 2.0, k), pt24(16.0, 6.0, k), st)
+            }
+            3 => {
+                c.line(pt24(10.0, 2.5, k), pt24(14.0, 2.5, k), st)
+                c.arc(pt24(12.0, 13.5, k), 8.0 * k, 0.0, 6.2832, st)
+                c.line(pt24(12.0, 9.5, k), pt24(12.0, 13.5, k), st)
+                c.line(pt24(12.0, 13.5, k), pt24(15.0, 15.5, k), st)
+            }
+            4 => {
+                c.line(pt24(5.0, 22.0, k), pt24(5.0, 3.0, k), st)
+                c.line(pt24(5.0, 4.0, k), pt24(19.0, 6.5, k), st)
+                c.line(pt24(19.0, 6.5, k), pt24(5.0, 11.0, k), st)
+            }
+            5 => {
+                c.line(pt24(4.0, 4.0, k), pt24(4.0, 20.0, k), st)
+                c.line(pt24(4.0, 20.0, k), pt24(20.0, 20.0, k), st)
+                c.line(pt24(8.5, 16.0, k), pt24(8.5, 11.0, k), st)
+                c.line(pt24(13.0, 16.0, k), pt24(13.0, 7.5, k), st)
+                c.line(pt24(17.5, 16.0, k), pt24(17.5, 10.0, k), st)
+            }
+            6 => {
+                c.arc(pt24(11.0, 11.0, k), 7.0 * k, 0.0, 6.2832, st)
+                c.line(pt24(16.2, 16.2, k), pt24(21.0, 21.0, k), st)
+            }
+            7 => {
+                c.arc(pt24(12.0, 12.0, k), 3.2 * k, 0.0, 6.2832, st)
+                c.line(pt24(12.0, 2.8, k), pt24(12.0, 5.4, k), st)
+                c.line(pt24(12.0, 18.6, k), pt24(12.0, 21.2, k), st)
+                c.line(pt24(2.8, 12.0, k), pt24(5.4, 12.0, k), st)
+                c.line(pt24(18.6, 12.0, k), pt24(21.2, 12.0, k), st)
+                c.line(pt24(5.5, 5.5, k), pt24(7.3, 7.3, k), st)
+                c.line(pt24(16.7, 16.7, k), pt24(18.5, 18.5, k), st)
+                c.line(pt24(18.5, 5.5, k), pt24(16.7, 7.3, k), st)
+                c.line(pt24(7.3, 16.7, k), pt24(5.5, 18.5, k), st)
+            }
+            8 => {
+                c.arc(pt24(12.0, 12.0, k), 4.0 * k, 0.0, 6.2832, st)
+                c.line(pt24(12.0, 2.5, k), pt24(12.0, 5.0, k), st)
+                c.line(pt24(12.0, 19.0, k), pt24(12.0, 21.5, k), st)
+                c.line(pt24(2.5, 12.0, k), pt24(5.0, 12.0, k), st)
+                c.line(pt24(19.0, 12.0, k), pt24(21.5, 12.0, k), st)
+                c.line(pt24(5.2, 5.2, k), pt24(7.0, 7.0, k), st)
+                c.line(pt24(17.0, 17.0, k), pt24(18.8, 18.8, k), st)
+                c.line(pt24(18.8, 5.2, k), pt24(17.0, 7.0, k), st)
+                c.line(pt24(7.0, 17.0, k), pt24(5.2, 18.8, k), st)
+            }
+            9 => {
+                c.cubic_bezier(pt24(20.5, 13.5, k), pt24(18.0, 19.0, k), pt24(12.5, 21.5, k), pt24(8.5, 20.0, k), st)
+                c.cubic_bezier(pt24(8.5, 20.0, k), pt24(4.5, 18.5, k), pt24(3.0, 13.0, k), pt24(4.5, 8.5, k), st)
+                c.cubic_bezier(pt24(4.5, 8.5, k), pt24(5.8, 4.8, k), pt24(9.0, 3.2, k), pt24(12.5, 3.5, k), st)
+                c.cubic_bezier(pt24(12.5, 3.5, k), pt24(10.5, 6.0, k), pt24(10.8, 9.5, k), pt24(13.0, 11.5, k), st)
+                c.cubic_bezier(pt24(13.0, 11.5, k), pt24(15.2, 13.5, k), pt24(18.0, 13.8, k), pt24(20.5, 13.5, k), st)
+            }
+            10 => {
+                c.line(pt24(12.0, 5.0, k), pt24(12.0, 19.0, k), st)
+                c.line(pt24(5.0, 12.0, k), pt24(19.0, 12.0, k), st)
+            }
+            11 => {
+                c.line(pt24(4.5, 12.5, k), pt24(9.5, 17.5, k), st)
+                c.line(pt24(9.5, 17.5, k), pt24(19.5, 6.5, k), st)
+            }
+            12 => {
+                c.line(pt24(6.0, 6.0, k), pt24(18.0, 18.0, k), st)
+                c.line(pt24(18.0, 6.0, k), pt24(6.0, 18.0, k), st)
+            }
+            13 => {
+                c.line(pt24(14.5, 5.5, k), pt24(8.0, 12.0, k), st)
+                c.line(pt24(8.0, 12.0, k), pt24(14.5, 18.5, k), st)
+            }
+            14 => {
+                c.line(pt24(9.5, 5.5, k), pt24(16.0, 12.0, k), st)
+                c.line(pt24(16.0, 12.0, k), pt24(9.5, 18.5, k), st)
+            }
+            15 => {
+                c.line(pt24(7.0, 5.0, k), pt24(7.0, 19.0, k), st)
+                c.line(pt24(7.0, 5.0, k), pt24(19.0, 12.0, k), st)
+                c.line(pt24(19.0, 12.0, k), pt24(7.0, 19.0, k), st)
+            }
+            _ => {
+                c.line(pt24(8.5, 5.0, k), pt24(8.5, 19.0, k), st)
+                c.line(pt24(15.5, 5.0, k), pt24(15.5, 19.0, k), st)
+            }
+        }
+    })
+}
+
+// Clickable row with icon and optional label, same chrome as btn.
+priv fn icon_btn(mut v: ui.View<Msg>, p: Pal, key: str, kind: u64, label: str, style_kind: u64, move msg: Msg) {
+    let bg = match style_kind {
+        1 => p.surface2
+        2 => p.accent
+        3 => p.surface2
+        _ => ui.Color.clear()
+    }
+    let fg = match style_kind {
+        2 => p.on_accent
+        3 => p.text
+        1 => p.text
+        _ => p.muted
+    }
+    let st = v.style(ui.Style {
+        bg: .Some(bg), hover_bg: .Some(ui.Color.over_srgb(bg, p.text, 0.08)),
+        pressed_bg: .Some(ui.Color.over_srgb(bg, p.text, 0.14)),
+        radius: 8.0, pad: ui.Insets.xy(if label == "" { 6.0 } else { 11.0 }, 7.0),
+    })
+    v.row(key, ui.Box { style: st, w: .Hug, align: .Center, gap: 7.0 }) { mut v =>
+        v.on_click(move msg)
+        icon(mut v, "ic", kind, if label == "" { 13.0 } else { 15.0 }, if style_kind == 3 { p.accent } else { fg })
+        if label != "" {
+            v.text("lb", label, txt(mut v, fg, 13.5,
+                if style_kind == 3 || style_kind == 2 { ui.FACE_MEDIUM } else { ui.FACE_REGULAR }))
+        }
+    }
+}
+
 priv fn field_st(mut v: ui.View<Msg>, p: Pal) -> ui.StyleId {
     v.style(ui.Style {
         bg: .Some(p.surface), border: .Some(p.border), border_w: 1.0,
@@ -176,7 +323,7 @@ priv fn task_card(s: Model, p: Pal, t: Task, mut v: ui.View<Msg>) {
                 let tc = if t.done { p.dim } else { p.text }
                 v.text("title", t.title, txt(mut v, tc, 15.5, ui.FACE_MEDIUM))
                 v.space()
-                small_btn(mut v, p, "del", "×", Msg.DeleteTask(t.id))
+                icon_btn(mut v, p, "del", 12, "", 0, Msg.DeleteTask(t.id))
             }
             v.row("meta", ui.Box { align: .Center, gap: 10.0 }) { mut v =>
                 check_btn(mut v, p, "check", t.done, c, Msg.ToggleDone(t.id))
@@ -193,7 +340,7 @@ priv fn task_card(s: Model, p: Pal, t: Task, mut v: ui.View<Msg>) {
                     v.text_box("time", fmt_timer(t.secs), .Fixed { pt: 66.0 }, .Hug, tst)
                 }
                 if !t.done {
-                    small_btn(mut v, p, "play", if running { "❚❚ Pause" } else { "▶ Start" }, Msg.PlayPause(t.id))
+                    icon_btn(mut v, p, "play", if running { 16 } else { 15 }, if running { "Pause" } else { "Start" }, 0, Msg.PlayPause(t.id))
                     small_btn(mut v, p, "focus", "Focus", Msg.OpenFocus(t.id))
                 }
                 v.space()
@@ -334,7 +481,7 @@ priv fn view_today(s: Model, p: Pal, mut v: ui.View<Msg>) {
                     ui.FieldSpec { w: .Fill, h: .Fixed { pt: 38.0 }, style: field_st(mut v, p) },
                     |move text| Msg.SetDraft(move text))
                 btn(mut v, p, "top", if s.draft_top { "↑ Top" } else { "↓ Bottom" }, 1, Msg.ToggleTop)
-                btn(mut v, p, "add", "+ Add", 2, Msg.AddTask)
+                icon_btn(mut v, p, "add", 10, "Add", 2, Msg.AddTask)
             }
             v.row("goal-chips", ui.Box { align: .Center, gap: 7.0 }) { mut v =>
                 v.text("for", "Goal:", txt(mut v, p.dim, 12.0, ui.FACE_REGULAR))
@@ -406,9 +553,9 @@ priv fn mini_card(s: Model, p: Pal, t: Task, mut v: ui.View<Msg>) {
                 check_btn(mut v, p, "check", t.done, c, Msg.ToggleDone(t.id))
                 tiny_btn(mut v, p, "est", fmt_min_short(t.estimate_min), Msg.CycleEstimate(t.id))
                 v.space()
-                if t.day > -1i64 { tiny_btn(mut v, p, "left", "‹", Msg.MoveTask(t.id, 0)) }
-                if t.day < 6i64 { tiny_btn(mut v, p, "right", "›", Msg.MoveTask(t.id, 1)) }
-                tiny_btn(mut v, p, "del", "×", Msg.DeleteTask(t.id))
+                if t.day > -1i64 { icon_btn(mut v, p, "left", 13, "", 0, Msg.MoveTask(t.id, 0)) }
+                if t.day < 6i64 { icon_btn(mut v, p, "right", 14, "", 0, Msg.MoveTask(t.id, 1)) }
+                icon_btn(mut v, p, "del", 12, "", 0, Msg.DeleteTask(t.id))
             }
         }
     }
@@ -491,7 +638,7 @@ priv fn week_list_col(s: Model, p: Pal, mut v: ui.View<Msg>) {
             v.field("week-draft", "Add to the week …", s.week_draft,
                 ui.FieldSpec { w: .Fill, h: .Fixed { pt: 32.0 }, style: field_st(mut v, p) },
                 |move text| Msg.SetWeekDraft(move text))
-            btn(mut v, p, "wl-plus", "+", 1, Msg.AddWeekTask)
+            icon_btn(mut v, p, "wl-plus", 10, "", 1, Msg.AddWeekTask)
         }
         v.row("wl-est", ui.Box { align: .Center, gap: 5.0 }) { mut v =>
             for mins in [15u64, 30u64, 60u64, 90u64, 120u64] {
@@ -569,7 +716,7 @@ priv fn view_plan(s: Model, p: Pal, mut v: ui.View<Msg>) {
                         v.field("plan-draft", "Task …", s.plan_drafts[day],
                             ui.FieldSpec { w: .Fill, h: .Fixed { pt: 32.0 }, style: field_st(mut v, p) },
                             |move text| Msg.SetPlanDraft(day, move text))
-                        btn(mut v, p, "add", "+", 1, Msg.AddPlan(day))
+                        icon_btn(mut v, p, "add", 10, "", 1, Msg.AddPlan(day))
                     }
                 }
                 v.scroll("day-scroll", ui.Box { h: .Fill }) { mut v =>
@@ -603,8 +750,8 @@ priv fn view_focus(s: Model, p: Pal, mut v: ui.View<Msg>) {
         v.text("ftimer", fmt_timer(t.secs), txt(mut v, p.text, 118.0, ui.FACE_SEMIBOLD))
         v.text("fstatus", if running { "Running" } else { "Paused" }, txt(mut v, p.muted, 13.0, ui.FACE_REGULAR))
         v.row("factions", ui.Box { w: .Hug, gap: 12.0 }) { mut v =>
-            btn(mut v, p, "pause", if running { "❚❚  Pause" } else { "▶  Resume" }, 1, Msg.PlayPause(t.id))
-            btn(mut v, p, "complete", "✓  Complete", 2, Msg.FocusComplete)
+            icon_btn(mut v, p, "pause", if running { 16 } else { 15 }, if running { "Pause" } else { "Resume" }, 1, Msg.PlayPause(t.id))
+            icon_btn(mut v, p, "complete", 11, "Complete", 2, Msg.FocusComplete)
         }
     }
 }
@@ -863,8 +1010,8 @@ priv fn view_calendar(s: Model, p: Pal, mut v: ui.View<Msg>) {
         if s.cal_offset != 0 {
             btn(mut v, p, "cal-today", "Today", 1, Msg.CalStep(2))
         }
-        btn(mut v, p, "cal-prev", "‹", 1, Msg.CalStep(0))
-        btn(mut v, p, "cal-next", "›", 1, Msg.CalStep(1))
+        icon_btn(mut v, p, "cal-prev", 13, "", 1, Msg.CalStep(0))
+        icon_btn(mut v, p, "cal-next", 14, "", 1, Msg.CalStep(1))
     }
     v.row("weekdays", ui.Box { gap: 10.0 }) { mut v =>
         for d in 0..7u64 {
@@ -1445,16 +1592,16 @@ priv fn nav_bar(s: Model, p: Pal, mut v: ui.View<Msg>) {
         }
         v.text("brand", "Superfocus", txt(mut v, p.text, 16.5, ui.FACE_SEMIBOLD))
         v.spacer("nav-gap", .Fixed { pt: 22.0 }, .Hug)
-        btn(mut v, p, "nav0", "Today", if s.view == 0 { 3 } else { 0 }, Msg.Nav(0))
-        btn(mut v, p, "nav1", "Plan", if s.view == 1 { 3 } else { 0 }, Msg.Nav(1))
-        btn(mut v, p, "nav2", "Calendar", if s.view == 2 { 3 } else { 0 }, Msg.Nav(2))
-        btn(mut v, p, "nav3", "Focus", if s.view == 3 { 3 } else { 0 }, Msg.Nav(3))
-        btn(mut v, p, "nav4", "Goals", if s.view == 4 { 3 } else { 0 }, Msg.Nav(4))
-        btn(mut v, p, "nav5", "Review", if s.view == 5 { 3 } else { 0 }, Msg.Nav(5))
+        icon_btn(mut v, p, "nav0", 0, "Today", if s.view == 0 { 3 } else { 0 }, Msg.Nav(0))
+        icon_btn(mut v, p, "nav1", 1, "Plan", if s.view == 1 { 3 } else { 0 }, Msg.Nav(1))
+        icon_btn(mut v, p, "nav2", 2, "Calendar", if s.view == 2 { 3 } else { 0 }, Msg.Nav(2))
+        icon_btn(mut v, p, "nav3", 3, "Focus", if s.view == 3 { 3 } else { 0 }, Msg.Nav(3))
+        icon_btn(mut v, p, "nav4", 4, "Goals", if s.view == 4 { 3 } else { 0 }, Msg.Nav(4))
+        icon_btn(mut v, p, "nav5", 5, "Review", if s.view == 5 { 3 } else { 0 }, Msg.Nav(5))
         v.space()
-        btn(mut v, p, "search-btn", "Search   ⌘K", 1, Msg.PaletteKey)
-        btn(mut v, p, "theme-btn", if s.dark { "Light" } else { "Dark" }, 0, Msg.ToggleDark)
-        btn(mut v, p, "settings-btn", "Settings", 0, Msg.OpenSettings)
+        icon_btn(mut v, p, "search-btn", 6, "Search   ⌘K", 1, Msg.PaletteKey)
+        icon_btn(mut v, p, "theme-btn", if s.dark { 8 } else { 9 }, if s.dark { "Light" } else { "Dark" }, 0, Msg.ToggleDark)
+        icon_btn(mut v, p, "settings-btn", 7, "Settings", 0, Msg.OpenSettings)
         let av = v.style(ui.Style {
             bg: .Some(p.accent), color: .Some(p.on_accent), radius: 14.0,
             pad: ui.Insets.all(0.0), font: ui.Font.sized(13.0, ui.FACE_SEMIBOLD),

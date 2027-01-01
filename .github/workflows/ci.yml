@@ -52,7 +52,7 @@ jobs:
       - name: Build web version
         env:
           BLOOD_SRC: ${{ github.workspace }}/blood-src
-        run: ./web/build-web.sh
+        run: bash ./web/build-web.sh
 
       - name: Verify web build output
         run: |

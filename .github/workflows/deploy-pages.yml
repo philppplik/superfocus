@@ -1,4 +1,4 @@
-name: Deploy web version to GitHub Pages
+name: Deploy site and web version to GitHub Pages
 
 on:
   push:
@@ -46,7 +46,19 @@ jobs:
       - name: Build web version
         env:
           BLOOD_SRC: ${{ github.workspace }}/blood-src
-        run: ./web/build-web.sh
+        run: bash ./web/build-web.sh
+
+      - name: Assemble site (landing page at /, app at /app/)
+        run: |
+          rm -rf dist-site
+          mkdir -p dist-site/app
+          cp -R site/. dist-site/
+          cp -R dist-web/. dist-site/app/
+          test -f dist-site/index.html
+          test -f dist-site/app/index.html
+          test -f dist-site/privacy.html
+          test -f dist-site/imprint.html
+          test -f dist-site/presskit.html
 
       - name: Configure Pages
         uses: actions/configure-pages@v5
@@ -54,7 +66,7 @@ jobs:
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: dist-web
+          path: dist-site
 
   deploy:
     name: Deploy to GitHub Pages

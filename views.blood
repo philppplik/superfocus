@@ -5,6 +5,7 @@ pub struct Pal {
     pub surface: ui.Color
     pub surface2: ui.Color
     pub border: ui.Color
+    pub line: ui.Color
     pub text: ui.Color
     pub muted: ui.Color
     pub dim: ui.Color
@@ -16,29 +17,31 @@ pub struct Pal {
 pub fn pal(dark: bool) -> Pal {
     if dark {
         Pal {
-            bg: ui.Color.from_rgb(0x0f0f10u32, 1.0),
-            surface: ui.Color.from_rgb(0x161617u32, 1.0),
-            surface2: ui.Color.from_rgb(0x202022u32, 1.0),
-            border: ui.Color.from_rgb(0xffffffu32, 0.10),
-            text: ui.Color.from_rgb(0xf2f0ebu32, 1.0),
-            muted: ui.Color.from_rgb(0xa8a39au32, 1.0),
-            dim: ui.Color.from_rgb(0x8a857cu32, 1.0),
+            bg: ui.Color.from_rgb(0x101116u32, 1.0),
+            surface: ui.Color.from_rgb(0x171821u32, 1.0),
+            surface2: ui.Color.from_rgb(0x1e1f2au32, 1.0),
+            border: ui.Color.from_rgb(0xffffffu32, 0.015),
+            line: ui.Color.from_rgb(0xffffffu32, 0.007),
+            text: ui.Color.from_rgb(0xf5f5f7u32, 1.0),
+            muted: ui.Color.from_rgb(0xa7a8b3u32, 1.0),
+            dim: ui.Color.from_rgb(0x7d7e8cu32, 1.0),
             accent: ui.Color.from_rgb(0x8b89ffu32, 1.0),
             on_accent: ui.Color.from_rgb(0x101116u32, 1.0),
-            track: ui.Color.from_rgb(0x26262au32, 1.0),
+            track: ui.Color.from_rgb(0x262733u32, 1.0),
         }
     } else {
         Pal {
-            bg: ui.Color.from_rgb(0xf4f1ecu32, 1.0),
+            bg: ui.Color.from_rgb(0xf5f5f7u32, 1.0),
             surface: ui.Color.from_rgb(0xffffffu32, 1.0),
-            surface2: ui.Color.from_rgb(0xece7deu32, 1.0),
-            border: ui.Color.from_rgb(0x000000u32, 0.10),
-            text: ui.Color.from_rgb(0x1d1b18u32, 1.0),
-            muted: ui.Color.from_rgb(0x6f6a61u32, 1.0),
-            dim: ui.Color.from_rgb(0x9c968cu32, 1.0),
+            surface2: ui.Color.from_rgb(0xececf1u32, 1.0),
+            border: ui.Color.from_rgb(0x000000u32, 0.08),
+            line: ui.Color.from_rgb(0x000000u32, 0.04),
+            text: ui.Color.from_rgb(0x101116u32, 1.0),
+            muted: ui.Color.from_rgb(0x55565fu32, 1.0),
+            dim: ui.Color.from_rgb(0x8a8b96u32, 1.0),
             accent: ui.Color.from_rgb(0x5653d6u32, 1.0),
             on_accent: ui.Color.from_rgb(0xffffffu32, 1.0),
-            track: ui.Color.from_rgb(0xe6e0d4u32, 1.0),
+            track: ui.Color.from_rgb(0xe2e2eau32, 1.0),
         }
     }
 }
@@ -113,7 +116,7 @@ priv fn check_btn(mut v: ui.View<Msg>, p: Pal, key: str, done: bool, c: ui.Color
     let st = v.style(ui.Style {
         bg: .Some(if done { c } else { ui.Color.clear() }),
         hover_bg: .Some(ui.Color.over_srgb(p.surface, c, 0.25)),
-        border: .Some(if done { c } else { p.border }), border_w: 1.0,
+        border: .Some(if done { ui.Color.over_srgb(p.surface, c, 0.10) } else { p.border }), border_w: 1.0,
         color: .Some(if done { p.bg } else { p.dim }),
         radius: 11.0, pad: ui.Insets.all(0.0),
         font: ui.Font.sized(11.0, ui.FACE_SEMIBOLD),
@@ -157,7 +160,7 @@ priv fn field_st(mut v: ui.View<Msg>, p: Pal) -> ui.StyleId {
 priv fn card_st(mut v: ui.View<Msg>, p: Pal, highlight: bool) -> ui.StyleId {
     v.style(ui.Style {
         bg: .Some(p.surface), radius: 12.0, clip_children: true,
-        border: .Some(if highlight { ui.Color.over_srgb(p.surface, p.accent, 0.20) } else { p.border }),
+        border: .Some(if highlight { ui.Color.over_srgb(p.surface, p.accent, 0.10) } else { p.border }),
         border_w: 1.0,
     })
 }
@@ -218,7 +221,7 @@ priv fn timeline(s: Model, p: Pal, mut v: ui.View<Msg>) {
                     })
                     v.text_box("label", fmt_clock(hour * 60), .Fixed { pt: 40.0 }, .Hug, lst)
                     v.stack("track", ui.Box { w: .Fill, h: .Fixed { pt: 40.0 } }) { mut v =>
-                        let line = v.style(ui.Style { bg: .Some(ui.Color.over_srgb(p.surface, p.text, 0.05)) })
+                        let line = v.style(ui.Style { bg: .Some(p.line) })
                         v.rect("line", ui.Box { style: line, w: .Fill, h: .Fixed { pt: 1.0 } })
                         for i in 0..s.tasks.len() {
                             let t = s.tasks[i]
@@ -231,7 +234,7 @@ priv fn timeline(s: Model, p: Pal, mut v: ui.View<Msg>) {
                                 let bst = v.style(ui.Style {
                                     overlay: true, blocks_input: false,
                                     bg: .Some(ui.Color.over_srgb(p.surface, c, if t.done { 0.12 } else if s.running_id == t.id { 0.34 } else { 0.20 })),
-                                    border: .Some(ui.Color.over_srgb(p.surface, if s.running_id == t.id { p.accent } else { c }, 0.20)), border_w: 1.0,
+                                    border: .Some(ui.Color.over_srgb(p.surface, if s.running_id == t.id { p.accent } else { c }, 0.10)), border_w: 1.0,
                                     radius: 7.0, pad: ui.Insets { left: 10.0, top: 5.0, right: 8.0 },
                                 })
                                 let ost = v.style(ui.Style { overlay: true, blocks_input: false })
@@ -342,7 +345,7 @@ priv fn view_today(s: Model, p: Pal, mut v: ui.View<Msg>) {
                         let cst = v.style(ui.Style {
                             bg: .Some(if sel { p.surface2 } else { ui.Color.clear() }),
                             hover_bg: .Some(p.surface2),
-                            border: .Some(if sel { ui.Color.over_srgb(p.surface, p.accent, 0.25) } else { p.border }),
+                            border: .Some(if sel { ui.Color.over_srgb(p.surface, p.accent, 0.10) } else { p.border }),
                             border_w: 1.0, radius: 999.0, pad: ui.Insets.xy(10.0, 4.0),
                             color: .Some(if sel { p.text } else { p.muted }),
                             font: ui.Font.sized(12.0, ui.FACE_REGULAR),
@@ -482,7 +485,7 @@ priv fn week_list_col(s: Model, p: Pal, mut v: ui.View<Msg>) {
             v.space()
             v.text("wl-sum", fmt_min(planned_min(s)), txt(mut v, p.dim, 11.5, ui.FACE_REGULAR))
         }
-        let line = v.style(ui.Style { bg: .Some(p.border) })
+        let line = v.style(ui.Style { bg: .Some(p.line) })
         v.rect("wl-line", ui.Box { style: line, w: .Fill, h: .Fixed { pt: 1.0 } })
         v.row("wl-add", ui.Box { align: .Center, gap: 5.0 }) { mut v =>
             v.field("week-draft", "Add to the week …", s.week_draft,
@@ -496,7 +499,7 @@ priv fn week_list_col(s: Model, p: Pal, mut v: ui.View<Msg>) {
                 let est_st = v.style(ui.Style {
                     bg: .Some(if sel { p.surface2 } else { ui.Color.clear() }),
                     hover_bg: .Some(p.surface2),
-                    border: .Some(if sel { ui.Color.over_srgb(p.surface, p.accent, 0.25) } else { p.border }),
+                    border: .Some(if sel { ui.Color.over_srgb(p.surface, p.accent, 0.10) } else { p.border }),
                     border_w: 1.0, radius: 999.0, pad: ui.Insets.all(0.0), text_align: .Some(.Center),
                     color: .Some(if sel { p.text } else { p.muted }),
                     font: ui.Font.sized(11.0, ui.FACE_REGULAR),
@@ -559,7 +562,7 @@ priv fn view_plan(s: Model, p: Pal, mut v: ui.View<Msg>) {
                     v.text("dnum", "${s.day_nums[day]}", txt(mut v, if is_today { p.accent } else { p.dim }, 14.0, ui.FACE_MEDIUM))
                     v.space()
                 }
-                let line = v.style(ui.Style { bg: .Some(if is_today { ui.Color.over_srgb(p.surface, p.accent, 0.45) } else { p.border }) })
+                let line = v.style(ui.Style { bg: .Some(if is_today { ui.Color.over_srgb(p.surface, p.accent, 0.10) } else { p.line }) })
                 v.rect("dline", ui.Box { style: line, w: .Fill, h: .Fixed { pt: if is_today { 2.0 } else { 1.0 } } })
                 if !past {
                     v.row("add-row", ui.Box { align: .Center, gap: 5.0 }) { mut v =>
@@ -666,7 +669,7 @@ priv fn view_goals(s: Model, p: Pal, mut v: ui.View<Msg>) {
                         let sel = s.goal_color == ci
                         let sw = v.style(ui.Style {
                             bg: .Some(goal_color(ci)), radius: 13.0,
-                            border: .Some(if sel { ui.Color.over_srgb(p.surface, p.text, 0.35) } else { ui.Color.clear() }), border_w: 2.0,
+                            border: .Some(if sel { ui.Color.over_srgb(p.surface, p.text, 0.10) } else { ui.Color.clear() }), border_w: 1.0,
                             pad: ui.Insets.all(0.0), color: .Some(p.bg),
                             font: ui.Font.sized(12.0, ui.FACE_SEMIBOLD), text_align: .Some(.Center),
                         })
@@ -897,7 +900,7 @@ priv fn view_calendar(s: Model, p: Pal, mut v: ui.View<Msg>) {
                     let cst = v.style(ui.Style {
                         bg: .Some(if is_today { ui.Color.over_srgb(p.bg, p.accent, 0.10) } else if in_month { p.surface } else { ui.Color.clear() }),
                         radius: 12.0,
-                        border: .Some(if is_today { ui.Color.over_srgb(p.surface, p.accent, 0.18) } else { ui.Color.clear() }),
+                        border: .Some(if is_today { ui.Color.over_srgb(p.surface, p.accent, 0.10) } else { ui.Color.clear() }),
                         border_w: 1.0, pad: ui.Insets.all(9.0), clip_children: true,
                         opacity: if in_month { 1.0 } else { 0.45 },
                     })
@@ -1077,7 +1080,7 @@ priv fn ritual_sheet(s: Model, p: Pal, mut v: ui.View<Msg>) {
                                 let est_st = v.style(ui.Style {
                                     bg: .Some(if sel { p.surface2 } else { ui.Color.clear() }),
                                     hover_bg: .Some(p.surface2),
-                                    border: .Some(if sel { ui.Color.over_srgb(p.surface, p.accent, 0.25) } else { p.border }),
+                                    border: .Some(if sel { ui.Color.over_srgb(p.surface, p.accent, 0.10) } else { p.border }),
                                     border_w: 1.0, radius: 999.0, pad: ui.Insets.xy(10.0, 4.0),
                                     color: .Some(if sel { p.text } else { p.muted }),
                                     font: ui.Font.sized(12.0, ui.FACE_REGULAR),
@@ -1198,7 +1201,7 @@ priv fn option_btn(mut v: ui.View<Msg>, p: Pal, key: str, label: str, sel: bool,
     let st = v.style(ui.Style {
         bg: .Some(if sel { p.surface2 } else { ui.Color.clear() }),
         hover_bg: .Some(p.surface2),
-        border: .Some(if sel { ui.Color.over_srgb(p.surface, p.accent, 0.30) } else { p.border }),
+        border: .Some(if sel { ui.Color.over_srgb(p.surface, p.accent, 0.10) } else { p.border }),
         border_w: 1.0, radius: 999.0, pad: ui.Insets.xy(12.0, 6.0),
         color: .Some(if sel { p.text } else { p.muted }),
         font: ui.Font.sized(12.5, if sel { ui.FACE_MEDIUM } else { ui.FACE_REGULAR }),
@@ -1304,7 +1307,7 @@ priv fn onboarding_sheet(s: Model, p: Pal, mut v: ui.View<Msg>) {
         "Review and rituals", "All set",
     ]
     let bst = v.style(ui.Style {
-        overlay: true, bg: .Some(ui.Color.from_rgb(0x000000u32, 0.66)),
+        overlay: true, bg: .Some(ui.Color.from_rgb(0x000000u32, 0.62)),
         pad: ui.Insets.all(36.0),
     })
     v.col("onboard-backdrop", ui.Box { style: bst, w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v =>
@@ -1420,17 +1423,25 @@ priv fn hint_bar(s: Model, p: Pal, key: str, text: str, mut v: ui.View<Msg>) {
 
 priv fn nav_bar(s: Model, p: Pal, mut v: ui.View<Msg>) {
     v.row("nav", ui.Box { h: .Fixed { pt: 58.0 }, align: .Center, gap: 6.0, pad: ui.Insets.xy(26.0, 0.0) }) { mut v =>
-        // Aperture signet: four accent dots around a square focus point.
-        v.col("logo", ui.Box { w: .Fixed { pt: 26.0 }, h: .Fixed { pt: 26.0 }, align: .Center, justify: .SpaceBetween }) { mut v =>
-            let dot = v.style(ui.Style { bg: .Some(p.accent), radius: 2.0 })
-            v.rect("logo-top", ui.Box { style: dot, w: .Fixed { pt: 4.0 }, h: .Fixed { pt: 4.0 } })
-            v.row("logo-mid", ui.Box { w: .Fill, align: .Center, justify: .SpaceBetween }) { mut v =>
-                v.rect("logo-left", ui.Box { style: dot, w: .Fixed { pt: 4.0 }, h: .Fixed { pt: 4.0 } })
-                let core = v.style(ui.Style { bg: .Some(p.accent), radius: 1.5 })
-                v.rect("logo-core", ui.Box { style: core, w: .Fixed { pt: 6.0 }, h: .Fixed { pt: 6.0 } })
-                v.rect("logo-right", ui.Box { style: dot, w: .Fixed { pt: 4.0 }, h: .Fixed { pt: 4.0 } })
+        // Aperture signet (brand/signet-color.svg): four 62-degree arcs
+        // centered on the diagonals, gaps on the axes, square focus center.
+        // Geometry scaled from the 512 grid: ring radius 160, stroke 56,
+        // center square 72 with radius 16.
+        v.stack("logo", ui.Box { w: .Fixed { pt: 26.0 }, h: .Fixed { pt: 26.0 } }) { mut v =>
+            let ink = p.accent
+            v.canvas("logo-arcs", ui.Size { w: 26.0, h: 26.0 }, |mut c, _| {
+                let center = ui.canvas.Pt.new(13.0, 13.0)
+                let st = ui.canvas.StrokeStyle { width: 2.84, ink }
+                // Arc centers at 45/135/225/315 degrees, span 62 degrees.
+                c.arc(center, 8.13, 0.244, 1.326, st)
+                c.arc(center, 8.13, 1.815, 2.897, st)
+                c.arc(center, 8.13, 3.386, 4.468, st)
+                c.arc(center, 8.13, 4.957, 6.039, st)
+            })
+            v.col("logo-center-wrap", ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v =>
+                let core = v.style(ui.Style { bg: .Some(p.accent), radius: 0.8 })
+                v.rect("logo-core", ui.Box { style: core, w: .Fixed { pt: 3.7 }, h: .Fixed { pt: 3.7 } })
             }
-            v.rect("logo-bottom", ui.Box { style: dot, w: .Fixed { pt: 4.0 }, h: .Fixed { pt: 4.0 } })
         }
         v.text("brand", "Superfocus", txt(mut v, p.text, 16.5, ui.FACE_SEMIBOLD))
         v.spacer("nav-gap", .Fixed { pt: 22.0 }, .Hug)
@@ -1451,7 +1462,7 @@ priv fn nav_bar(s: Model, p: Pal, mut v: ui.View<Msg>) {
         })
         v.button_box("avatar", "P", .Fixed { pt: 28.0 }, .Fixed { pt: 28.0 }, av, Msg.Nav(4))
     }
-    let line = v.style(ui.Style { bg: .Some(p.border) })
+    let line = v.style(ui.Style { bg: .Some(p.line) })
     v.rect("nav-line", ui.Box { style: line, w: .Fill, h: .Fixed { pt: 1.0 } })
 }
 

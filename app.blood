@@ -111,13 +111,13 @@ pub fn seed_week_plan() -> WeekPlan {
 
 pub enum Msg {
     Nav(u64), Back, Escape, EnterKey, NewKey, FocusKey, PaletteKey,
-    ToggleDark, PaletteClose, Search(str), PalettePick(u64),
+    ToggleDark, ToggleMenu, PaletteClose, Search(str), PalettePick(u64),
     SetDraft(str), AddTask, ToggleTop, PickGoal(u64),
     SetPlanDraft(u64, str), AddPlan(u64),
     ToggleDone(u64), DeleteTask(u64), PlayPause(u64), OpenFocus(u64),
     MoveTask(u64, u64), FocusComplete,
     SetGoalDraft(str), PickColor(u64), AddGoal, ArchiveGoal(u64),
-    WeekGoalStep(u64), Tick(u64), DismissNotice,
+    WeekGoalStep(u64), Tick(u64), ClockTick, DismissNotice,
     CalStep(u64), CalDay(u64),
     SetWeekDraft(str), AddWeekTask, PickEstimate(u64), CycleEstimate(u64),
     SetOutcomeDraft(u64, str), CycleOutcomeGoal(u64), SaveOutcomes,
@@ -155,7 +155,7 @@ pub struct Model {
     pub date_label: str = "Friday, January 1"
     pub week_label: str = "Dec 28 to Jan 3"
     pub day_nums: Vec<u64> = [28, 29, 30, 31, 1, 2, 3]
-    pub now_min: u64 = 876
+    pub now_min: u64 = 630
     pub cur_year: u64 = 2027
     pub cur_month: u64 = 1
     pub today_day: u64 = 1
@@ -179,6 +179,9 @@ pub struct Model {
     pub palette_open: bool = false
     pub search: str = ""
     pub notice: str = ""
+    pub clock_scheduled: bool = false
+    pub menu_open: bool = false
+    pub compact: bool = false
     pub dirty: bool = false
 }
 
@@ -288,6 +291,19 @@ pub fn fmt_hours(secs: u64) -> str {
 
 pub fn fmt_clock(mins: u64) -> str {
     "${pad2(mins / 60)}:${pad2(mins % 60)}"
+}
+
+// Current-time indicator: the visible day runs 09:00 to 22:00 (the
+// 21:00 row of the Today timeline ends at 22:00). Outside that range
+// the marker clamps to the nearest edge and keeps its real label.
+pub fn now_in_day_range(now_min: u64) -> bool {
+    now_min >= 540 && now_min < 1320
+}
+
+pub fn now_permille(now_min: u64) -> u64 {
+    if now_min <= 540 { return 0 }
+    if now_min >= 1320 { return 1000 }
+    (now_min - 540) * 1000 / 780
 }
 
 pub fn goal_at(s: Model, id: u64) -> Goal {
@@ -634,6 +650,10 @@ priv fn add_task(mut s: Model, title: str, day: i64, top: bool) {
 }
 
 pub fn on(mut s: Model, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
+    if !s.clock_scheduled {
+        s.clock_scheduled = true
+        cmds.after(std.time.seconds(60), Msg.ClockTick)
+    }
     match move msg {
         Msg.Nav(v) => {
             if v == 3 {
@@ -642,10 +662,12 @@ pub fn on(mut s: Model, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> 
             }
             s.view = v
             s.palette_open = false
+            s.menu_open = false
         }
         Msg.Back => { s.view = s.prev_view }
         Msg.Escape => {
-            if s.settings_open { s.settings_open = false }
+            if s.menu_open { s.menu_open = false }
+            else if s.settings_open { s.settings_open = false }
             else if s.ritual != 0 { s.ritual = 0 }
             else if s.palette_open { s.palette_open = false }
             else if s.view == 3 { s.view = s.prev_view }
@@ -676,6 +698,7 @@ pub fn on(mut s: Model, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> 
             s.view = 3
         }
         Msg.PaletteKey => {
+            s.menu_open = false
             s.palette_open = !s.palette_open
             if s.palette_open { s.search = "" }
         }
@@ -687,7 +710,7 @@ pub fn on(mut s: Model, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> 
             s.focus_id = id
             s.view = 3
         }
-        Msg.ToggleDark => { s.dark = !s.dark; s.dirty = true }
+        Msg.ToggleDark => { s.menu_open = false; s.dark = !s.dark; s.dirty = true }
         Msg.SetDraft(t) => { s.draft = move t }
         Msg.AddTask => {
             add_task(mut s, s.draft, s.today_ix.to_i64(), s.draft_top)
@@ -798,6 +821,13 @@ pub fn on(mut s: Model, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> 
                 ensure_tick(mut s, mut cmds)
             }
         }
+        Msg.ClockTick => {
+            // Native main and the web host refresh now_min with the
+            // real clock; this tick only keeps the marker moving.
+            s.clock_scheduled = false
+            s.now_min = if s.now_min >= 1439 { 0 } else { s.now_min + 1 }
+        }
+        Msg.ToggleMenu => { s.menu_open = !s.menu_open }
         Msg.DismissNotice => { s.notice = "" }
         Msg.CalStep(dir) => {
             if dir == 0 && s.cal_offset > -24 { s.cal_offset -= 1 }
@@ -965,7 +995,7 @@ pub fn on(mut s: Model, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> 
             }
         }
 
-        Msg.OpenSettings => { s.settings_open = true }
+        Msg.OpenSettings => { s.menu_open = false; s.settings_open = true }
         Msg.CloseSettings => { s.settings_open = false }
         Msg.SetRitualTiming(v) => { s.settings.ritual_timing = v; s.dirty = true }
         Msg.SetOutcomeLimit(v) => { s.settings.outcome_limit = v; s.dirty = true }

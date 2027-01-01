@@ -98,3 +98,14 @@ pub fn read_surface_superfocus_calendar(handle: u64, year: u64, month: u64, day:
     rollover(mut s.model, move monday_iso(year, month, day))
     true
 }
+
+// Current time for the now marker. storage.js calls this at start and
+// once a minute; the Blood browser host has no clock of its own.
+@export("read_surface_superfocus_time")
+pub fn read_surface_superfocus_time(handle: u64, hour: u64, minute: u64) -> bool {
+    let .Some(s) = std.hot.try_box_take<State>(handle) else { return false }
+    defer { std.hot.box_put<State>(handle, move s) }
+    if hour > 23 || minute > 59 { return false }
+    s.model.now_min = hour * 60 + minute
+    true
+}

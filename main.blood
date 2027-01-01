@@ -156,6 +156,16 @@ priv fn initial_model() -> Model needs { std.sys.Env, std.sys.Fs, std.sys.Clock 
     if std.sys.Env.var_non_empty("SUPERFOCUS_DARK") is .Some(d) {
         if d == "0" { s.dark = false }
     }
+    if std.sys.Env.var_non_empty("SUPERFOCUS_NOW_MIN") is .Some(v) {
+        // Screenshot/test override, minutes since midnight.
+        let mins: u64 = 0
+        let ok = true
+        for i in 0..v.len() {
+            let c = v.byte(i)
+            if c >= 48 && c <= 57 { mins = mins * 10 + (c - 48).to_u64() } else { ok = false }
+        }
+        if ok && mins < 1440 { s.now_min = mins }
+    }
     s
 }
 
@@ -164,6 +174,14 @@ pub fn main() -> u8 {
         let path = data_path()
         let model = initial_model()
         ui.app.run("Superfocus", 1280.0, 800.0, move model, draw, |mut s, move msg, mut cmds| {
+            if msg is Msg.ClockTick {
+                let now = std.time.Timestamp { ns: std.time.wall_ns() }
+                let dt = std.time.local(now) ?? std.time.utc(now)
+                s.now_min = dt.time.hour.to_u64() * 60 + dt.time.minute.to_u64()
+                s.clock_scheduled = false
+                cmds.after(std.time.seconds(60), Msg.ClockTick)
+                s.clock_scheduled = true
+            }
             let out = on(mut s, move msg, move cmds)
             cmds = move out
             if s.dirty {

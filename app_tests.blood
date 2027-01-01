@@ -382,3 +382,18 @@ test "outcome reflection is stored" {
         assert doc.week_plan.outcomes[0].reflection == "Shipped late but shipped."
     }
 }
+
+test "now marker position clamps to the visible day" {
+    assert now_permille(480) == 0
+    assert !now_in_day_range(480)
+    assert now_permille(540) == 0
+    assert now_in_day_range(540)
+    assert now_permille(630) == 115
+    assert now_permille(930) == 500
+    assert now_in_day_range(1259)
+    assert now_permille(1260) == 923
+    assert now_permille(1320) == 1000
+    assert !now_in_day_range(1320)
+    assert now_permille(1410) == 1000
+    assert seed_model(4).now_min == 630
+}

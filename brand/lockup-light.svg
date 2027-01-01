@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 512" width="1600" height="512" role="img" aria-label="Superfocus">
+<rect width="1600" height="512" fill="#F5F5F7"/>
+<g>
+
+<path d="M 411.25 294.71 A 160 160 0 0 1 294.71 411.25" fill="none" stroke="#5653D6" stroke-width="56" stroke-linecap="butt"/>
+<path d="M 217.29 411.25 A 160 160 0 0 1 100.75 294.71" fill="none" stroke="#5653D6" stroke-width="56" stroke-linecap="butt"/>
+<path d="M 100.75 217.29 A 160 160 0 0 1 217.29 100.75" fill="none" stroke="#5653D6" stroke-width="56" stroke-linecap="butt"/>
+<path d="M 294.71 100.75 A 160 160 0 0 1 411.25 217.29" fill="none" stroke="#5653D6" stroke-width="56" stroke-linecap="butt"/>
+<rect x="220" y="220" width="72" height="72" rx="16" fill="#5653D6"/>
+</g>
+<text x="548" y="308" font-family="Inter, 'Helvetica Neue', Arial, sans-serif" font-size="152" font-weight="650" letter-spacing="-4" fill="#101116">Superfocus</text>
+</svg>

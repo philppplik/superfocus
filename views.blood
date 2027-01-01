@@ -125,7 +125,7 @@ priv fn check_btn(mut v: ui.View<Msg>, p: Pal, key: str, done: bool, c: ui.Color
     v.button_box(key, if done { "✓" } else { "" }, .Fixed { pt: 22.0 }, .Fixed { pt: 22.0 }, st, move msg)
 }
 
-priv fn pill(mut v: ui.View<Msg>, p: Pal, key: str, g: Goal) {
+priv fn pill(s: Model, mut v: ui.View<Msg>, p: Pal, key: str, g: Goal) {
     let st = v.style(ui.Style {
         radius: 999.0, border: .Some(p.border), border_w: 1.0,
         pad: ui.Insets.xy(9.0, 3.0),
@@ -133,7 +133,7 @@ priv fn pill(mut v: ui.View<Msg>, p: Pal, key: str, g: Goal) {
     v.row(key, ui.Box { style: st, w: .Hug, align: .Center, gap: 6.0 }) { mut v =>
         let dot = v.style(ui.Style { bg: .Some(goal_color(g.color)), radius: 3.5 })
         v.rect("dot", ui.Box { style: dot, w: .Fixed { pt: 7.0 }, h: .Fixed { pt: 7.0 } })
-        v.text("name", short_title(g.name, 24), txt(mut v, p.muted, 11.5, ui.FACE_REGULAR))
+        v.text("name", short_title(g.name, if s.compact { 6 } else { 24 }), txt(mut v, p.muted, 11.5, ui.FACE_REGULAR))
     }
 }
 
@@ -153,7 +153,7 @@ priv fn bar(mut v: ui.View<Msg>, p: Pal, key: str, ratio: f32, w: f32, h: f32, c
 // drawn on canvas: lines, arcs and beziers only, one ink color.
 // Kinds: 0 target, 1 list, 2 calendar, 3 timer, 4 flag, 5 chart,
 // 6 search, 7 settings, 8 sun, 9 moon, 10 plus, 11 check, 12 x,
-// 13 chevron-left, 14 chevron-right, 15 play, 16 pause.
+// 13 chevron-left, 14 chevron-right, 15 play, 16 pause, 17 menu.
 priv fn pt24(x: f32, y: f32, k: f32) -> ui.canvas.Pt { ui.canvas.Pt.new(x * k, y * k) }
 
 priv fn icon(mut v: ui.View<Msg>, key: str, kind: u64, size: f32, ink: ui.Color) {
@@ -206,15 +206,19 @@ priv fn icon(mut v: ui.View<Msg>, key: str, kind: u64, size: f32, ink: ui.Color)
                 c.line(pt24(16.2, 16.2, k), pt24(21.0, 21.0, k), st)
             }
             7 => {
-                c.arc(pt24(12.0, 12.0, k), 3.2 * k, 0.0, 6.2832, st)
-                c.line(pt24(12.0, 2.8, k), pt24(12.0, 5.4, k), st)
-                c.line(pt24(12.0, 18.6, k), pt24(12.0, 21.2, k), st)
-                c.line(pt24(2.8, 12.0, k), pt24(5.4, 12.0, k), st)
-                c.line(pt24(18.6, 12.0, k), pt24(21.2, 12.0, k), st)
-                c.line(pt24(5.5, 5.5, k), pt24(7.3, 7.3, k), st)
-                c.line(pt24(16.7, 16.7, k), pt24(18.5, 18.5, k), st)
-                c.line(pt24(18.5, 5.5, k), pt24(16.7, 7.3, k), st)
-                c.line(pt24(7.3, 16.7, k), pt24(5.5, 18.5, k), st)
+                // Gear: outer ring with eight short thick teeth and a
+                // small hub, clearly distinct from the sun (kind 8).
+                let tooth = ui.canvas.StrokeStyle { width: 2.7 * k, ink }
+                c.arc(pt24(12.0, 12.0, k), 6.6 * k, 0.0, 6.2832, st)
+                c.arc(pt24(12.0, 12.0, k), 2.6 * k, 0.0, 6.2832, st)
+                c.line(pt24(18.6, 12.0, k), pt24(21.4, 12.0, k), tooth)
+                c.line(pt24(16.7, 16.7, k), pt24(18.6, 18.6, k), tooth)
+                c.line(pt24(12.0, 18.6, k), pt24(12.0, 21.4, k), tooth)
+                c.line(pt24(7.3, 16.7, k), pt24(5.4, 18.6, k), tooth)
+                c.line(pt24(5.4, 12.0, k), pt24(2.6, 12.0, k), tooth)
+                c.line(pt24(7.3, 7.3, k), pt24(5.4, 5.4, k), tooth)
+                c.line(pt24(12.0, 5.4, k), pt24(12.0, 2.6, k), tooth)
+                c.line(pt24(16.7, 7.3, k), pt24(18.6, 5.4, k), tooth)
             }
             8 => {
                 c.arc(pt24(12.0, 12.0, k), 4.0 * k, 0.0, 6.2832, st)
@@ -259,9 +263,14 @@ priv fn icon(mut v: ui.View<Msg>, key: str, kind: u64, size: f32, ink: ui.Color)
                 c.line(pt24(7.0, 5.0, k), pt24(19.0, 12.0, k), st)
                 c.line(pt24(19.0, 12.0, k), pt24(7.0, 19.0, k), st)
             }
-            _ => {
+            16 => {
                 c.line(pt24(8.5, 5.0, k), pt24(8.5, 19.0, k), st)
                 c.line(pt24(15.5, 5.0, k), pt24(15.5, 19.0, k), st)
+            }
+            _ => {
+                c.line(pt24(4.0, 6.0, k), pt24(20.0, 6.0, k), st)
+                c.line(pt24(4.0, 12.0, k), pt24(20.0, 12.0, k), st)
+                c.line(pt24(4.0, 18.0, k), pt24(20.0, 18.0, k), st)
             }
         }
     })
@@ -325,9 +334,9 @@ priv fn task_card(s: Model, p: Pal, t: Task, mut v: ui.View<Msg>) {
                 v.space()
                 icon_btn(mut v, p, "del", 12, "", 0, Msg.DeleteTask(t.id))
             }
-            v.row("meta", ui.Box { align: .Center, gap: 10.0 }) { mut v =>
+            v.row("meta", ui.Box { align: .Center, gap: if s.compact { 6.0 } else { 10.0 } }) { mut v =>
                 check_btn(mut v, p, "check", t.done, c, Msg.ToggleDone(t.id))
-                pill(mut v, p, "pill", g)
+                pill(s, mut v, p, "pill", g)
                 if t.outcome_id != 0 {
                     let om = v.style(ui.Style { bg: .Some(p.accent), radius: 3.0 })
                     v.rect("omark", ui.Box { style: om, w: .Fixed { pt: 6.0 }, h: .Fixed { pt: 6.0 } })
@@ -399,14 +408,28 @@ priv fn timeline(s: Model, p: Pal, mut v: ui.View<Msg>) {
                                 }
                             }
                         }
-                        if s.now_min / 60 == hour && s.now_min >= 540 && s.now_min < 1320 {
-                            let top = (s.now_min % 60).to_f32() * 40.0 / 60.0
+                        let now_here = (now_in_day_range(s.now_min) && s.now_min / 60 == hour)
+                            || (s.now_min < 540 && hour == 9)
+                            || (s.now_min >= 1320 && hour == 21)
+                        if now_here {
+                            let top = if s.now_min < 540 { 0.0 }
+                                else if s.now_min >= 1320 { 36.0 }
+                                else { (s.now_min % 60).to_f32() * 40.0 / 60.0 }
+                            let ink = if now_in_day_range(s.now_min) { p.accent }
+                                else { ui.Color.over_srgb(p.surface, p.accent, 0.55) }
                             let nst = v.style(ui.Style { overlay: true, blocks_input: false })
-                            v.row("now", ui.Box { style: nst, w: .Fill, align: .Center, pad: ui.Insets { top: top } }) { mut v =>
-                                let dot = v.style(ui.Style { bg: .Some(p.accent), radius: 3.5 })
+                            v.row("now", ui.Box { style: nst, w: .Fill, align: .Center, gap: 6.0, pad: ui.Insets { top: top } }) { mut v =>
+                                let dot = v.style(ui.Style { bg: .Some(ink), radius: 3.5 })
                                 v.rect("ndot", ui.Box { style: dot, w: .Fixed { pt: 7.0 }, h: .Fixed { pt: 7.0 } })
-                                let nl = v.style(ui.Style { bg: .Some(p.accent) })
+                                let nl = v.style(ui.Style { bg: .Some(ink) })
                                 v.rect("nline", ui.Box { style: nl, w: .Fill, h: .Fixed { pt: 2.0 } })
+                                let chip = v.style(ui.Style {
+                                    bg: .Some(ui.Color.over_srgb(p.surface, p.accent, 0.14)),
+                                    radius: 999.0, pad: ui.Insets.xy(6.0, 2.0),
+                                })
+                                v.col("nchip", ui.Box { style: chip, w: .Hug }) { mut v =>
+                                    v.text("nlabel", fmt_clock(s.now_min), txt(mut v, ink, 10.5, ui.FACE_TABULAR_MONO))
+                                }
                             }
                         }
                     }
@@ -416,40 +439,98 @@ priv fn timeline(s: Model, p: Pal, mut v: ui.View<Msg>) {
     }
 }
 
+priv fn today_body(s: Model, p: Pal, mut v: ui.View<Msg>) {
+    v.col("left", ui.Box { w: if s.compact { .Fill } else { .Fixed { pt: 660.0 } }, h: .Fill, gap: 12.0 }) { mut v =>
+        v.row("input", ui.Box { align: .Center, gap: 8.0 }) { mut v =>
+            v.field("draft", "Add a task …", s.draft,
+                ui.FieldSpec { w: .Fill, h: .Fixed { pt: 38.0 }, style: field_st(mut v, p) },
+                |move text| Msg.SetDraft(move text))
+            if !s.compact { btn(mut v, p, "top", if s.draft_top { "↑ Top" } else { "↓ Bottom" }, 1, Msg.ToggleTop) }
+            icon_btn(mut v, p, "add", 10, if s.compact { "" } else { "Add" }, 2, Msg.AddTask)
+        }
+        v.row("goal-chips", ui.Box { align: .Center, gap: 7.0 }) { mut v =>
+            v.text("for", "Goal:", txt(mut v, p.dim, 12.0, ui.FACE_REGULAR))
+            for i in 0..s.goals.len() {
+                let g = s.goals[i]
+                if !g.archived {
+                    let sel = s.draft_goal == g.id
+                    let cst = v.style(ui.Style {
+                        bg: .Some(if sel { p.surface2 } else { ui.Color.clear() }),
+                        hover_bg: .Some(p.surface2),
+                        border: .Some(if sel { ui.Color.over_srgb(p.surface, p.accent, 0.10) } else { p.border }),
+                        border_w: 1.0, radius: 999.0, pad: ui.Insets.xy(10.0, 4.0),
+                        color: .Some(if sel { p.text } else { p.muted }),
+                        font: ui.Font.sized(12.0, ui.FACE_REGULAR),
+                    })
+                    v.row("chip${g.id}", ui.Box { style: cst, w: .Hug, align: .Center, gap: 7.0 }) { mut v =>
+                        v.on_click(Msg.PickGoal(g.id))
+                        let cdot = v.style(ui.Style { bg: .Some(goal_color(g.color)), radius: 3.5 })
+                        v.rect("cdot", ui.Box { style: cdot, w: .Fixed { pt: 7.0 }, h: .Fixed { pt: 7.0 } })
+                        v.text("cname", short_title(g.name, if s.compact { 7 } else { 22 }), txt(mut v, if sel { p.text } else { p.muted }, 12.0, ui.FACE_REGULAR))
+                    }
+                }
+            }
+        }
+        v.scroll("tasks", ui.Box { h: .Fill }) { mut v =>
+            v.col("task-list", ui.Box { gap: 10.0, pad: ui.Insets { right: 4.0, bottom: 8.0 } }) { mut v =>
+                let shown: u64 = 0
+                for i in 0..s.tasks.len() {
+                    let t = s.tasks[i]
+                    if t.day == s.today_ix.to_i64() && !t.done {
+                        task_card(s, p, t, mut v)
+                        shown += 1
+                    }
+                }
+                for i in 0..s.tasks.len() {
+                    let t = s.tasks[i]
+                    if t.day == s.today_ix.to_i64() && t.done {
+                        task_card(s, p, t, mut v)
+                        shown += 1
+                    }
+                }
+                if shown == 0 {
+                    v.text("empty", "Nothing for today yet.", txt(mut v, p.dim, 13.5, ui.FACE_REGULAR))
+                }
+            }
+        }
+    }
+    timeline(s, p, mut v)
+}
+
 priv fn view_today(s: Model, p: Pal, mut v: ui.View<Msg>) {
     let today = today_secs(s)
     let week = week_total_secs(s)
     let goal_secs = s.week_goal_h * 3600
     v.row("head", ui.Box { align: .Center, gap: 16.0 }) { mut v =>
-        v.text("date", s.date_label, txt(mut v, p.text, 33.0, ui.FACE_SEMIBOLD))
+        v.text("date", s.date_label, txt(mut v, p.text, if s.compact { 21.0 } else { 33.0 }, ui.FACE_SEMIBOLD))
         v.space()
         v.col("stats", ui.Box { w: .Hug, gap: 5.0, align: .End }) { mut v =>
             v.row("today-row", ui.Box { w: .Hug, align: .Baseline, gap: 7.0 }) { mut v =>
                 v.text("today-h", "${fmt_hours(today)} h", txt(mut v, p.text, 24.0, ui.FACE_SEMIBOLD))
                 v.text("today-l", "today", txt(mut v, p.muted, 13.0, ui.FACE_REGULAR))
             }
-            bar(mut v, p, "week-bar", week.to_f32() / goal_secs.to_f32(), 220.0, 6.0, p.accent)
+            bar(mut v, p, "week-bar", week.to_f32() / goal_secs.to_f32(), if s.compact { 105.0 } else { 220.0 }, 6.0, p.accent)
             v.text("week-l", "${fmt_hours(week)} of ${s.week_goal_h} h this week", txt(mut v, p.dim, 11.5, ui.FACE_REGULAR))
         }
     }
     if s.week_plan.outcomes.len() > 0 {
-        v.row("outcomes-line", ui.Box { align: .Center, gap: 18.0 }) { mut v =>
-            v.text("ol-label", "This week:", txt(mut v, p.dim, 12.5, ui.FACE_REGULAR))
+        v.row("outcomes-line", ui.Box { align: .Center, gap: if s.compact { 10.0 } else { 18.0 } }) { mut v =>
+            if !s.compact { v.text("ol-label", "This week:", txt(mut v, p.dim, 12.5, ui.FACE_REGULAR)) }
             for i in 0..s.week_plan.outcomes.len() {
                 let o = s.week_plan.outcomes[i]
                 let g = goal_at(s, o.goal_id)
                 v.row("ol${o.id}", ui.Box { w: .Hug, align: .Center, gap: 7.0 }) { mut v =>
                     let dot = v.style(ui.Style { bg: .Some(goal_color(g.color)), radius: 3.5 })
                     v.rect("oldot", ui.Box { style: dot, w: .Fixed { pt: 7.0 }, h: .Fixed { pt: 7.0 } })
-                    v.text("oltitle", short_title(o.title, 34), txt(mut v, if o.state == 1 { p.dim } else { p.muted }, 12.5, ui.FACE_MEDIUM))
+                    v.text("oltitle", short_title(o.title, if s.compact { 6 } else { 34 }), txt(mut v, if o.state == 1 { p.dim } else { p.muted }, 12.5, ui.FACE_MEDIUM))
                 }
             }
             v.space()
             if !s.week_plan.planned {
-                btn(mut v, p, "plan-week", "Plan the week", 2, Msg.OpenRitual(1))
+                btn(mut v, p, "plan-week", if s.compact { "Plan" } else { "Plan the week" }, 2, Msg.OpenRitual(1))
             }
             if s.today_ix >= 4 && !s.week_plan.reviewed {
-                btn(mut v, p, "review-week", "Review the week", 1, Msg.OpenRitual(2))
+                btn(mut v, p, "review-week", if s.compact { "Review" } else { "Review the week" }, 1, Msg.OpenRitual(2))
             }
         }
     }
@@ -464,72 +545,26 @@ priv fn view_today(s: Model, p: Pal, mut v: ui.View<Msg>) {
                 let t = s.tasks[i]
                 if !t.done && t.day >= 0i64 && t.day < s.today_ix.to_i64() {
                     v.row("lo${t.id}", ui.Box { align: .Center, gap: 10.0 }) { mut v =>
-                        v.text("lo-title", short_title(t.title, 52), txt(mut v, p.text, 13.5, ui.FACE_REGULAR))
+                        v.text("lo-title", short_title(t.title, if s.compact { 13 } else { 52 }), txt(mut v, p.text, 13.5, ui.FACE_REGULAR))
                         v.space()
                         small_btn(mut v, p, "lo-today", "Today", Msg.LeftoverAction(t.id, 0))
-                        small_btn(mut v, p, "lo-week", "Week list", Msg.LeftoverAction(t.id, 1))
+                        if !s.compact { small_btn(mut v, p, "lo-week", "Week list", Msg.LeftoverAction(t.id, 1)) }
                         small_btn(mut v, p, "lo-drop", "Drop", Msg.LeftoverAction(t.id, 2))
                     }
                 }
             }
         }
     }
-    v.row("body", ui.Box { h: .Fill, gap: 26.0 }) { mut v =>
-        v.col("left", ui.Box { w: .Fixed { pt: 660.0 }, h: .Fill, gap: 12.0 }) { mut v =>
-            v.row("input", ui.Box { align: .Center, gap: 8.0 }) { mut v =>
-                v.field("draft", "Add a task …", s.draft,
-                    ui.FieldSpec { w: .Fill, h: .Fixed { pt: 38.0 }, style: field_st(mut v, p) },
-                    |move text| Msg.SetDraft(move text))
-                btn(mut v, p, "top", if s.draft_top { "↑ Top" } else { "↓ Bottom" }, 1, Msg.ToggleTop)
-                icon_btn(mut v, p, "add", 10, "Add", 2, Msg.AddTask)
-            }
-            v.row("goal-chips", ui.Box { align: .Center, gap: 7.0 }) { mut v =>
-                v.text("for", "Goal:", txt(mut v, p.dim, 12.0, ui.FACE_REGULAR))
-                for i in 0..s.goals.len() {
-                    let g = s.goals[i]
-                    if !g.archived {
-                        let sel = s.draft_goal == g.id
-                        let cst = v.style(ui.Style {
-                            bg: .Some(if sel { p.surface2 } else { ui.Color.clear() }),
-                            hover_bg: .Some(p.surface2),
-                            border: .Some(if sel { ui.Color.over_srgb(p.surface, p.accent, 0.10) } else { p.border }),
-                            border_w: 1.0, radius: 999.0, pad: ui.Insets.xy(10.0, 4.0),
-                            color: .Some(if sel { p.text } else { p.muted }),
-                            font: ui.Font.sized(12.0, ui.FACE_REGULAR),
-                        })
-                        v.row("chip${g.id}", ui.Box { style: cst, w: .Hug, align: .Center, gap: 7.0 }) { mut v =>
-                            v.on_click(Msg.PickGoal(g.id))
-                            let cdot = v.style(ui.Style { bg: .Some(goal_color(g.color)), radius: 3.5 })
-                            v.rect("cdot", ui.Box { style: cdot, w: .Fixed { pt: 7.0 }, h: .Fixed { pt: 7.0 } })
-                            v.text("cname", short_title(g.name, 22), txt(mut v, if sel { p.text } else { p.muted }, 12.0, ui.FACE_REGULAR))
-                        }
-                    }
-                }
-            }
-            v.scroll("tasks", ui.Box { h: .Fill }) { mut v =>
-                v.col("task-list", ui.Box { gap: 10.0, pad: ui.Insets { right: 4.0, bottom: 8.0 } }) { mut v =>
-                    let shown: u64 = 0
-                    for i in 0..s.tasks.len() {
-                        let t = s.tasks[i]
-                        if t.day == s.today_ix.to_i64() && !t.done {
-                            task_card(s, p, t, mut v)
-                            shown += 1
-                        }
-                    }
-                    for i in 0..s.tasks.len() {
-                        let t = s.tasks[i]
-                        if t.day == s.today_ix.to_i64() && t.done {
-                            task_card(s, p, t, mut v)
-                            shown += 1
-                        }
-                    }
-                    if shown == 0 {
-                        v.text("empty", "Nothing for today yet.", txt(mut v, p.dim, 13.5, ui.FACE_REGULAR))
-                    }
-                }
+    if s.compact {
+        v.scroll("body-scroll", ui.Box { h: .Fill }) { mut v =>
+            v.col("body", ui.Box { gap: 18.0, pad: ui.Insets { bottom: 10.0 } }) { mut v =>
+                today_body(s, p, mut v)
             }
         }
-        timeline(s, p, mut v)
+    } else {
+        v.row("body", ui.Box { h: .Fill, gap: 26.0 }) { mut v =>
+            today_body(s, p, mut v)
+        }
     }
 }
 
@@ -711,6 +746,25 @@ priv fn view_plan(s: Model, p: Pal, mut v: ui.View<Msg>) {
                 }
                 let line = v.style(ui.Style { bg: .Some(if is_today { ui.Color.over_srgb(p.surface, p.accent, 0.10) } else { p.line }) })
                 v.rect("dline", ui.Box { style: line, w: .Fill, h: .Fixed { pt: if is_today { 2.0 } else { 1.0 } } })
+                if is_today {
+                    // Current-time marker: proportional position in the
+                    // 09:00 to 22:00 day, clamped at the edges.
+                    let permille = now_permille(s.now_min)
+                    let ink = if now_in_day_range(s.now_min) { p.accent }
+                        else { ui.Color.over_srgb(p.surface, p.accent, 0.55) }
+                    v.row("now-track", ui.Box { align: .Center, gap: 5.0 }) { mut v =>
+                        let done_w = permille.to_f32() * 0.085
+                        if done_w > 0.5 {
+                            let dl = v.style(ui.Style { bg: .Some(ink) })
+                            v.rect("now-done", ui.Box { style: dl, w: .Fixed { pt: done_w }, h: .Fixed { pt: 2.0 } })
+                        }
+                        let dot = v.style(ui.Style { bg: .Some(ink), radius: 3.5 })
+                        v.rect("now-dot", ui.Box { style: dot, w: .Fixed { pt: 7.0 }, h: .Fixed { pt: 7.0 } })
+                        let rest = v.style(ui.Style { bg: .Some(p.line) })
+                        v.rect("now-rest", ui.Box { style: rest, w: .Fill, h: .Fixed { pt: 1.0 } })
+                        v.text("now-label", fmt_clock(s.now_min), txt(mut v, ink, 10.5, ui.FACE_TABULAR_MONO))
+                    }
+                }
                 if !past {
                     v.row("add-row", ui.Box { align: .Center, gap: 5.0 }) { mut v =>
                         v.field("plan-draft", "Task …", s.plan_drafts[day],
@@ -745,7 +799,7 @@ priv fn view_focus(s: Model, p: Pal, mut v: ui.View<Msg>) {
         btn(mut v, p, "back", "← Back", 0, Msg.Back)
     }
     v.col("fcenter", ui.Box { h: .Fill, align: .Center, justify: .Center, gap: 20.0 }) { mut v =>
-        pill(mut v, p, "fpill", g)
+        pill(s, mut v, p, "fpill", g)
         v.text("ftitle", t.title, txt(mut v, p.text, 30.0, ui.FACE_MEDIUM))
         v.text("ftimer", fmt_timer(t.secs), txt(mut v, p.text, 118.0, ui.FACE_SEMIBOLD))
         v.text("fstatus", if running { "Running" } else { "Paused" }, txt(mut v, p.muted, 13.0, ui.FACE_REGULAR))
@@ -1123,14 +1177,14 @@ priv fn ritual_sheet(s: Model, p: Pal, mut v: ui.View<Msg>) {
     let title = if monday { titles_mon[s.ritual_step] } else { titles_fri[s.ritual_step] }
     let bst = v.style(ui.Style {
         overlay: true, bg: .Some(ui.Color.from_rgb(0x000000u32, 0.62)),
-        pad: ui.Insets.all(36.0),
+        pad: ui.Insets.all(if s.compact { 18.0 } else { 36.0 }),
     })
     v.col("ritual-backdrop", ui.Box { style: bst, w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v =>
         let pst = v.style(ui.Style {
             bg: .Some(p.surface), radius: 18.0, border: .Some(p.border), border_w: 1.0,
-            pad: ui.Insets.all(30.0), shadow_blur: 28.0, shadow_dy: 10.0, shadow_alpha: 0.45,
+            pad: ui.Insets.all(if s.compact { 20.0 } else { 30.0 }), shadow_blur: 28.0, shadow_dy: 10.0, shadow_alpha: 0.45,
         })
-        v.col("ritual-panel", ui.Box { style: pst, w: .Fixed { pt: 680.0 }, gap: 18.0 }) { mut v =>
+        v.col("ritual-panel", ui.Box { style: pst, w: if s.compact { .Fill } else { .Fixed { pt: 680.0 } }, gap: 18.0 }) { mut v =>
             v.row("rhead", ui.Box { align: .Center, gap: 10.0 }) { mut v =>
                 v.text("rtitle", title, txt(mut v, p.text, 26.0, ui.FACE_SEMIBOLD))
                 v.space()
@@ -1188,7 +1242,7 @@ priv fn ritual_sheet(s: Model, p: Pal, mut v: ui.View<Msg>) {
                                     |move text| Msg.SetOutcomeDraft(slot, move text))
                                 if s.settings.outcome_goal_link {
                                     let g = goal_at(s, s.outcome_goals[slot])
-                                    btn(mut v, p, "ro-goal", short_title(g.name, 22), 1, Msg.CycleOutcomeGoal(slot))
+                                    btn(mut v, p, "ro-goal", short_title(g.name, if s.compact { 7 } else { 22 }), 1, Msg.CycleOutcomeGoal(slot))
                                 }
                             }
                         }
@@ -1359,14 +1413,14 @@ priv fn option_btn(mut v: ui.View<Msg>, p: Pal, key: str, label: str, sel: bool,
 priv fn sheet_shell(s: Model, p: Pal, title: str, width: f32, mut v: ui.View<Msg>, body: fn(Model, Pal, mut ui.View<Msg>)) {
     let bst = v.style(ui.Style {
         overlay: true, bg: .Some(ui.Color.from_rgb(0x000000u32, 0.62)),
-        pad: ui.Insets.all(36.0),
+        pad: ui.Insets.all(if s.compact { 18.0 } else { 36.0 }),
     })
     v.col("sheet-backdrop", ui.Box { style: bst, w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v =>
         let pst = v.style(ui.Style {
             bg: .Some(p.surface), radius: 18.0, border: .Some(p.border), border_w: 1.0,
-            pad: ui.Insets.all(30.0), shadow_blur: 28.0, shadow_dy: 10.0, shadow_alpha: 0.45,
+            pad: ui.Insets.all(if s.compact { 20.0 } else { 30.0 }), shadow_blur: 28.0, shadow_dy: 10.0, shadow_alpha: 0.45,
         })
-        v.col("sheet-panel", ui.Box { style: pst, w: .Fixed { pt: width }, gap: 16.0 }) { mut v =>
+        v.col("sheet-panel", ui.Box { style: pst, w: if s.compact { .Fill } else { .Fixed { pt: width } }, gap: 16.0 }) { mut v =>
             v.row("sheet-head", ui.Box { align: .Center, gap: 10.0 }) { mut v =>
                 v.text("sheet-title", title, txt(mut v, p.text, 25.0, ui.FACE_SEMIBOLD))
                 v.space()
@@ -1455,16 +1509,16 @@ priv fn onboarding_sheet(s: Model, p: Pal, mut v: ui.View<Msg>) {
     ]
     let bst = v.style(ui.Style {
         overlay: true, bg: .Some(ui.Color.from_rgb(0x000000u32, 0.62)),
-        pad: ui.Insets.all(36.0),
+        pad: ui.Insets.all(if s.compact { 18.0 } else { 36.0 }),
     })
     v.col("onboard-backdrop", ui.Box { style: bst, w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v =>
         let pst = v.style(ui.Style {
             bg: .Some(p.surface), radius: 18.0, border: .Some(p.border), border_w: 1.0,
-            pad: ui.Insets.all(32.0), shadow_blur: 28.0, shadow_dy: 10.0, shadow_alpha: 0.45,
+            pad: ui.Insets.all(if s.compact { 22.0 } else { 32.0 }), shadow_blur: 28.0, shadow_dy: 10.0, shadow_alpha: 0.45,
         })
-        v.col("onboard-panel", ui.Box { style: pst, w: .Fixed { pt: 620.0 }, gap: 18.0 }) { mut v =>
+        v.col("onboard-panel", ui.Box { style: pst, w: if s.compact { .Fill } else { .Fixed { pt: 620.0 } }, gap: 18.0 }) { mut v =>
             v.row("ob-head", ui.Box { align: .Center, gap: 8.0 }) { mut v =>
-                v.text("ob-title", titles[s.onboard_step], txt(mut v, p.text, 27.0, ui.FACE_SEMIBOLD))
+                v.text("ob-title", titles[s.onboard_step], txt(mut v, p.text, if s.compact { 22.0 } else { 27.0 }, ui.FACE_SEMIBOLD))
                 v.space()
                 for i in 0..10u64 {
                     let dot = v.style(ui.Style {
@@ -1475,9 +1529,9 @@ priv fn onboarding_sheet(s: Model, p: Pal, mut v: ui.View<Msg>) {
             }
             match s.onboard_step {
                 0 => {
-                    v.text("ob-vision", "Connect the week to the day.", txt(mut v, p.text, 30.0, ui.FACE_SEMIBOLD))
-                    v.text("ob-vision-sub", "Superfocus turns a few weekly outcomes into calm, focused days. Less list management, more finished work that matters.", txt(mut v, p.muted, 15.0, ui.FACE_REGULAR))
-                    v.text("ob-vision-mvp", "The MVP: outcomes, budgets, a week list, focus time, and a Friday review.", txt(mut v, p.dim, 13.0, ui.FACE_REGULAR))
+                    v.text("ob-vision", if s.compact { "Connect the week\nto the day." } else { "Connect the week to the day." }, txt(mut v, p.text, if s.compact { 24.0 } else { 30.0 }, ui.FACE_SEMIBOLD))
+                    v.text("ob-vision-sub", if s.compact { "A few weekly outcomes become calm,\nfocused days. Less list management,\nmore finished work." } else { "Superfocus turns a few weekly outcomes into calm, focused days. Less list management, more finished work that matters." }, txt(mut v, p.muted, 15.0, ui.FACE_REGULAR))
+                    v.text("ob-vision-mvp", if s.compact { "Outcomes, budgets, a week list,\nfocus time, a Friday review." } else { "The MVP: outcomes, budgets, a week list, focus time, and a Friday review." }, txt(mut v, p.dim, 13.0, ui.FACE_REGULAR))
                 }
                 1 => {
                     v.text("ob-sub", "Goals, a calm week plan, and focused time. Two minutes of setup.", txt(mut v, p.muted, 14.0, ui.FACE_REGULAR))
@@ -1569,7 +1623,7 @@ priv fn hint_bar(s: Model, p: Pal, key: str, text: str, mut v: ui.View<Msg>) {
 }
 
 priv fn nav_bar(s: Model, p: Pal, mut v: ui.View<Msg>) {
-    v.row("nav", ui.Box { h: .Fixed { pt: 58.0 }, align: .Center, gap: 6.0, pad: ui.Insets.xy(26.0, 0.0) }) { mut v =>
+    v.row("nav", ui.Box { h: .Fixed { pt: 58.0 }, align: .Center, gap: 6.0, pad: ui.Insets.xy(if s.compact { 18.0 } else { 26.0 }, 0.0) }) { mut v =>
         // Aperture signet (brand/signet-color.svg): four 62-degree arcs
         // centered on the diagonals, gaps on the axes, square focus center.
         // Geometry scaled from the 512 grid: ring radius 160, stroke 56,
@@ -1591,17 +1645,22 @@ priv fn nav_bar(s: Model, p: Pal, mut v: ui.View<Msg>) {
             }
         }
         v.text("brand", "Superfocus", txt(mut v, p.text, 16.5, ui.FACE_SEMIBOLD))
-        v.spacer("nav-gap", .Fixed { pt: 22.0 }, .Hug)
-        icon_btn(mut v, p, "nav0", 0, "Today", if s.view == 0 { 3 } else { 0 }, Msg.Nav(0))
-        icon_btn(mut v, p, "nav1", 1, "Plan", if s.view == 1 { 3 } else { 0 }, Msg.Nav(1))
-        icon_btn(mut v, p, "nav2", 2, "Calendar", if s.view == 2 { 3 } else { 0 }, Msg.Nav(2))
-        icon_btn(mut v, p, "nav3", 3, "Focus", if s.view == 3 { 3 } else { 0 }, Msg.Nav(3))
-        icon_btn(mut v, p, "nav4", 4, "Goals", if s.view == 4 { 3 } else { 0 }, Msg.Nav(4))
-        icon_btn(mut v, p, "nav5", 5, "Review", if s.view == 5 { 3 } else { 0 }, Msg.Nav(5))
-        v.space()
-        icon_btn(mut v, p, "search-btn", 6, "Search   ⌘K", 1, Msg.PaletteKey)
-        icon_btn(mut v, p, "theme-btn", if s.dark { 8 } else { 9 }, if s.dark { "Light" } else { "Dark" }, 0, Msg.ToggleDark)
-        icon_btn(mut v, p, "settings-btn", 7, "Settings", 0, Msg.OpenSettings)
+        if s.compact {
+            v.space()
+            icon_btn(mut v, p, "burger", 17, "", 1, Msg.ToggleMenu)
+        } else {
+            v.spacer("nav-gap", .Fixed { pt: 22.0 }, .Hug)
+            icon_btn(mut v, p, "nav0", 0, "Today", if s.view == 0 { 3 } else { 0 }, Msg.Nav(0))
+            icon_btn(mut v, p, "nav1", 1, "Plan", if s.view == 1 { 3 } else { 0 }, Msg.Nav(1))
+            icon_btn(mut v, p, "nav2", 2, "Calendar", if s.view == 2 { 3 } else { 0 }, Msg.Nav(2))
+            icon_btn(mut v, p, "nav3", 3, "Focus", if s.view == 3 { 3 } else { 0 }, Msg.Nav(3))
+            icon_btn(mut v, p, "nav4", 4, "Goals", if s.view == 4 { 3 } else { 0 }, Msg.Nav(4))
+            icon_btn(mut v, p, "nav5", 5, "Review", if s.view == 5 { 3 } else { 0 }, Msg.Nav(5))
+            v.space()
+            icon_btn(mut v, p, "search-btn", 6, "Search   ⌘K", 1, Msg.PaletteKey)
+            icon_btn(mut v, p, "theme-btn", if s.dark { 8 } else { 9 }, if s.dark { "Light" } else { "Dark" }, 0, Msg.ToggleDark)
+            icon_btn(mut v, p, "settings-btn", 7, "Settings", 0, Msg.OpenSettings)
+        }
         let av = v.style(ui.Style {
             bg: .Some(p.accent), color: .Some(p.on_accent), radius: 14.0,
             pad: ui.Insets.all(0.0), font: ui.Font.sized(13.0, ui.FACE_SEMIBOLD),
@@ -1613,17 +1672,57 @@ priv fn nav_bar(s: Model, p: Pal, mut v: ui.View<Msg>) {
     v.rect("nav-line", ui.Box { style: line, w: .Fill, h: .Fixed { pt: 1.0 } })
 }
 
+priv fn menu_row(s: Model, p: Pal, key: str, kind: u64, label: str, active: bool, move msg: Msg, mut v: ui.View<Msg>) {
+    let st = v.style(ui.Style {
+        bg: .Some(if active { p.surface2 } else { ui.Color.clear() }),
+        hover_bg: .Some(p.surface2), radius: 10.0,
+        pad: ui.Insets.xy(14.0, 12.0),
+    })
+    v.row(key, ui.Box { style: st, w: .Fill, align: .Center, gap: 12.0 }) { mut v =>
+        v.on_click(move msg)
+        icon(mut v, "mic", kind, 17.0, if active { p.accent } else { p.muted })
+        v.text("mlb", label, txt(mut v, if active { p.text } else { p.muted }, 15.0,
+            if active { ui.FACE_MEDIUM } else { ui.FACE_REGULAR }))
+    }
+}
+
+priv fn menu_sheet(s: Model, p: Pal, mut v: ui.View<Msg>) {
+    let bst = v.style(ui.Style {
+        overlay: true, bg: .Some(ui.Color.from_rgb(0x000000u32, 0.62)),
+        pad: ui.Insets.xy(18.0, 70.0),
+    })
+    v.col("menu-backdrop", ui.Box { style: bst, w: .Fill, h: .Fill, align: .Center }) { mut v =>
+        let pst = v.style(ui.Style {
+            bg: .Some(p.surface), radius: 16.0, border: .Some(p.border), border_w: 1.0,
+            pad: ui.Insets.all(10.0), shadow_blur: 28.0, shadow_dy: 10.0, shadow_alpha: 0.45,
+        })
+        v.col("menu-panel", ui.Box { style: pst, w: .Fill, gap: 2.0 }) { mut v =>
+            menu_row(s, p, "m0", 0, "Today", s.view == 0, Msg.Nav(0), mut v)
+            menu_row(s, p, "m1", 1, "Plan", s.view == 1, Msg.Nav(1), mut v)
+            menu_row(s, p, "m2", 2, "Calendar", s.view == 2, Msg.Nav(2), mut v)
+            menu_row(s, p, "m3", 3, "Focus", s.view == 3, Msg.Nav(3), mut v)
+            menu_row(s, p, "m4", 4, "Goals", s.view == 4, Msg.Nav(4), mut v)
+            menu_row(s, p, "m5", 5, "Review", s.view == 5, Msg.Nav(5), mut v)
+            let line = v.style(ui.Style { bg: .Some(p.line) })
+            v.rect("menu-line", ui.Box { style: line, w: .Fill, h: .Fixed { pt: 1.0 } })
+            menu_row(s, p, "m-search", 6, "Search", false, Msg.PaletteKey, mut v)
+            menu_row(s, p, "m-theme", if s.dark { 8 } else { 9 }, if s.dark { "Light" } else { "Dark" }, false, Msg.ToggleDark, mut v)
+            menu_row(s, p, "m-settings", 7, "Settings", false, Msg.OpenSettings, mut v)
+        }
+    }
+}
+
 priv fn palette(s: Model, p: Pal, mut v: ui.View<Msg>) {
     let bst = v.style(ui.Style {
         overlay: true, bg: .Some(ui.Color.from_rgb(0x000000u32, 0.62)),
-        pad: ui.Insets.all(36.0),
+        pad: ui.Insets.all(if s.compact { 18.0 } else { 36.0 }),
     })
     v.col("palette-backdrop", ui.Box { style: bst, w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v =>
         let pst = v.style(ui.Style {
             bg: .Some(p.surface), radius: 16.0, border: .Some(p.border), border_w: 1.0,
             pad: ui.Insets.all(18.0), shadow_blur: 28.0, shadow_dy: 10.0, shadow_alpha: 0.45,
         })
-        v.col("palette-panel", ui.Box { style: pst, w: .Fixed { pt: 560.0 }, gap: 12.0 }) { mut v =>
+        v.col("palette-panel", ui.Box { style: pst, w: if s.compact { .Fill } else { .Fixed { pt: 560.0 } }, gap: 12.0 }) { mut v =>
             v.row("phead", ui.Box { align: .Center }) { mut v =>
                 section_label(mut v, p, "p-label", "Command menu")
                 v.space()
@@ -1658,6 +1757,9 @@ priv fn palette(s: Model, p: Pal, mut v: ui.View<Msg>) {
 }
 
 pub fn draw(s: Model, mut v: ui.View<Msg>) {
+    let s = s
+    let vw = v.width()
+    s.compact = vw > 0.0 && vw < 760.0
     let p = pal(s.dark)
     let root = v.style(ui.Style { bg: .Some(p.bg) })
     v.stack("root", ui.Box { style: root, w: .Fill, h: .Fill }) { mut v =>
@@ -1676,7 +1778,7 @@ pub fn draw(s: Model, mut v: ui.View<Msg>) {
             v.key(ui.KeyIn.Enter, ui.Mods { cmd: true }, Msg.FocusComplete)
         }
         if s.view == 3 {
-            v.col("focus-root", ui.Box { h: .Fill, pad: ui.Insets.xy(36.0, 26.0), gap: 10.0 }) { mut v =>
+            v.col("focus-root", ui.Box { h: .Fill, pad: ui.Insets.xy(if s.compact { 18.0 } else { 36.0 }, 26.0), gap: 10.0 }) { mut v =>
                 view_focus(s, p, mut v)
             }
         } else {
@@ -1685,7 +1787,7 @@ pub fn draw(s: Model, mut v: ui.View<Msg>) {
                 if !s.notice.is_empty() {
                     let nst = v.style(ui.Style {
                         bg: .Some(ui.Color.over_srgb(p.bg, p.accent, 0.16)),
-                        pad: ui.Insets.xy(36.0, 8.0),
+                        pad: ui.Insets.xy(if s.compact { 18.0 } else { 36.0 }, 8.0),
                     })
                     v.row("notice", ui.Box { style: nst, align: .Center, gap: 10.0 }) { mut v =>
                         v.text("notice-text", s.notice, txt(mut v, p.text, 12.5, ui.FACE_REGULAR))
@@ -1693,7 +1795,7 @@ pub fn draw(s: Model, mut v: ui.View<Msg>) {
                         small_btn(mut v, p, "notice-x", "✕", Msg.DismissNotice)
                     }
                 }
-                v.col("content", ui.Box { h: .Fill, pad: ui.Insets.xy(36.0, 22.0), gap: 16.0 }) { mut v =>
+                v.col("content", ui.Box { h: .Fill, pad: ui.Insets.xy(if s.compact { 18.0 } else { 36.0 }, if s.compact { 16.0 } else { 22.0 }), gap: 16.0 }) { mut v =>
                     match s.view {
                         1 => view_plan(s, p, mut v)
                         2 => view_calendar(s, p, mut v)
@@ -1703,6 +1805,9 @@ pub fn draw(s: Model, mut v: ui.View<Msg>) {
                     }
                 }
             }
+        }
+        if s.menu_open && s.compact {
+            menu_sheet(s, p, mut v)
         }
         if s.palette_open {
             palette(s, p, mut v)

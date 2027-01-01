@@ -1,0 +1,1051 @@
+namespace superfocus
+
+// Superfocus: a calm goal and day planner.
+// Original concept, inspired by the idea of connecting goals to the day plan.
+// This file holds model and logic without host access, so the same app runs
+// natively (main.blood) and in the browser (web package).
+
+@derive(std.Json, Eq)
+pub struct Goal {
+    pub id: u64
+    pub name: str
+    pub color: u64
+    pub archived: bool
+    pub base_secs: u64
+}
+
+@derive(std.Json, Eq)
+pub struct Task {
+    pub id: u64
+    pub title: str
+    pub goal_id: u64
+    // -1 = week list, -2 = someday, 0-6 = weekday Mon-Sun.
+    pub day: i64
+    pub done: bool
+    pub secs: u64
+    pub start_min: u64
+    pub dur_min: u64
+    pub estimate_min: u64 = 0
+    pub outcome_id: u64 = 0
+    pub week_start: str = ""
+}
+
+@derive(std.Json, Eq)
+pub struct Outcome {
+    pub id: u64
+    pub title: str
+    pub goal_id: u64
+    // 0 open, 1 done, 2 moved, 3 dropped.
+    pub state: u64 = 0
+    pub reflection: str = ""
+}
+
+@derive(std.Json, Eq)
+pub struct Settings {
+    // 0 Monday morning, 1 Sunday evening, 2 Friday into next week.
+    pub ritual_timing: u64 = 0
+    // 3, 5, or 0 for no limit (UI still shows five slots).
+    pub outcome_limit: u64 = 5
+    pub outcome_goal_link: bool = true
+    // 0 both, 1 budgets per goal, 2 total capacity only.
+    pub budget_mode: u64 = 0
+    pub capacity_custom: bool = false
+    pub capacity_day_h: Vec<u64> = [4, 4, 4, 4, 4, 2, 2]
+    pub name: str = ""
+}
+
+pub fn default_settings() -> Settings {
+    Settings {
+        ritual_timing: 0, outcome_limit: 5, outcome_goal_link: true,
+        budget_mode: 0, capacity_custom: false,
+        capacity_day_h: [4, 4, 4, 4, 4, 2, 2], name: "",
+    }
+}
+
+@derive(std.Json, Eq, Copy)
+pub struct Budget {
+    pub goal_id: u64
+    pub planned_min: u64
+}
+
+@derive(std.Json, Eq)
+pub struct WeekPlan {
+    pub week_start: str = ""
+    pub outcomes: Vec<Outcome> = []
+    pub budgets: Vec<Budget> = []
+    pub planned: bool = false
+    pub reviewed: bool = false
+}
+
+@derive(std.Json, Eq)
+pub struct WeekRecord {
+    pub week_start: str
+    pub planned_min: u64
+    pub tracked_min: u64
+    pub outcomes_done: u64
+    pub outcomes_total: u64
+}
+
+pub fn empty_week_plan() -> WeekPlan {
+    WeekPlan { week_start: "", outcomes: [], budgets: [], planned: false, reviewed: false }
+}
+
+pub fn seed_week_plan() -> WeekPlan {
+    WeekPlan {
+        week_start: "2026-12-28",
+        outcomes: [
+            Outcome { id: 31, title: "Homepage rework shipped", goal_id: 1, state: 0 },
+            Outcome { id: 32, title: "Essay published", goal_id: 2, state: 0 },
+            Outcome { id: 33, title: "Three runs done", goal_id: 3, state: 0 },
+        ],
+        budgets: [
+            Budget { goal_id: 1, planned_min: 480 },
+            Budget { goal_id: 2, planned_min: 240 },
+            Budget { goal_id: 3, planned_min: 180 },
+            Budget { goal_id: 4, planned_min: 120 },
+        ],
+        planned: true,
+        reviewed: false,
+    }
+}
+
+pub enum Msg {
+    Nav(u64), Back, Escape, EnterKey, NewKey, FocusKey, PaletteKey,
+    ToggleDark, PaletteClose, Search(str), PalettePick(u64),
+    SetDraft(str), AddTask, ToggleTop, PickGoal(u64),
+    SetPlanDraft(u64, str), AddPlan(u64),
+    ToggleDone(u64), DeleteTask(u64), PlayPause(u64), OpenFocus(u64),
+    MoveTask(u64, u64), FocusComplete,
+    SetGoalDraft(str), PickColor(u64), AddGoal, ArchiveGoal(u64),
+    WeekGoalStep(u64), Tick(u64), DismissNotice,
+    CalStep(u64), CalDay(u64),
+    SetWeekDraft(str), AddWeekTask, PickEstimate(u64), CycleEstimate(u64),
+    SetOutcomeDraft(u64, str), CycleOutcomeGoal(u64), SaveOutcomes,
+    BudgetStep(u64, u64), OpenRitual(u64), RitualStep(u64), CloseRitual,
+    CarryTask(u64, u64), OutcomeState(u64, u64), FinishRitual,
+    LeftoverAction(u64, u64), CycleOutcomeLink(u64), PlaceTask(u64, u64),
+    OpenSettings, CloseSettings, SetRitualTiming(u64), SetOutcomeLimit(u64),
+    ToggleOutcomeLink, SetBudgetMode(u64), CapacityDayStep(u64, u64),
+    ToggleCapacityCustom, SetReflection(u64, str),
+    OnboardStep(u64), OnboardSkip, OnboardFinish, SetOnboardName(str),
+    SetOnboardGoal(str), RestartOnboarding, DismissHint(str)
+}
+
+pub struct Model {
+    pub view: u64 = 0
+    pub prev_view: u64 = 0
+    pub dark: bool = true
+    pub goals: Vec<Goal> = seed_goals()
+    pub tasks: Vec<Task> = seed_tasks(4)
+    pub next_id: u64 = 100
+    pub running_id: u64 = 0
+    pub focus_id: u64 = 1
+    pub gen: u64 = 0
+    pub scheduled_gen: u64 = 0
+    pub draft: str = ""
+    pub draft_goal: u64 = 1
+    pub draft_top: bool = false
+    pub plan_drafts: Vec<str> = ["", "", "", "", "", "", ""]
+    pub goal_draft: str = ""
+    pub goal_color: u64 = 4
+    pub week_goal_h: u64 = 20
+    pub week_secs: Vec<u64> = [10080, 12240, 11160, 10440, 0, 0, 0]
+    pub other_secs: u64 = 8640
+    pub today_ix: u64 = 4
+    pub date_label: str = "Friday, January 1"
+    pub week_label: str = "Dec 28 to Jan 3"
+    pub day_nums: Vec<u64> = [28, 29, 30, 31, 1, 2, 3]
+    pub now_min: u64 = 876
+    pub cur_year: u64 = 2027
+    pub cur_month: u64 = 1
+    pub today_day: u64 = 1
+    pub cal_offset: i64 = 0
+    pub week_plan: WeekPlan = seed_week_plan()
+    pub week_records: Vec<WeekRecord> = []
+    pub week_start_current: str = "2026-12-28"
+    pub doc_loaded: bool = false
+    pub ritual: u64 = 0
+    pub ritual_step: u64 = 0
+    pub outcome_drafts: Vec<str> = ["", "", "", "", ""]
+    pub outcome_goals: Vec<u64> = [1, 2, 3, 1, 2]
+    pub settings: Settings = default_settings()
+    pub settings_open: bool = false
+    pub onboarded: bool = false
+    pub onboard_step: u64 = 0
+    pub onboard_goal: str = ""
+    pub dismissed_hints: Vec<str> = []
+    pub week_draft: str = ""
+    pub week_estimate: u64 = 60
+    pub palette_open: bool = false
+    pub search: str = ""
+    pub notice: str = ""
+    pub dirty: bool = false
+}
+
+@derive(std.Json)
+pub struct Doc {
+    pub goals: Vec<Goal>
+    pub tasks: Vec<Task>
+    pub next_id: u64
+    pub week_goal_h: u64
+    pub dark: bool
+    pub week_secs: Vec<u64>
+    pub other_secs: u64
+    pub week_plan: WeekPlan = empty_week_plan()
+    pub week_records: Vec<WeekRecord> = []
+    pub settings: Settings = default_settings()
+    // Old documents have no field: onboarding counts as done for them.
+    pub onboarded: bool = true
+    pub dismissed_hints: Vec<str> = []
+}
+
+pub fn seed_goals() -> Vec<Goal> {
+    [
+    Goal { id: 1, name: "Grow Intelligenz Welt", color: 0, archived: false, base_secs: 12720 },
+    Goal { id: 2, name: "Write every week", color: 1, archived: false, base_secs: 7560 },
+    Goal { id: 3, name: "Stay fit", color: 2, archived: false, base_secs: 4440 },
+    Goal { id: 4, name: "Keep learning", color: 3, archived: false, base_secs: 0 },
+]
+}
+
+pub fn seed_tasks(today_ix: u64) -> Vec<Task> {
+    [
+    Task { id: 1, title: "Draft the next chapter", goal_id: 1, day: today_ix.to_i64(), done: false, secs: 2160, start_min: 840, dur_min: 36, estimate_min: 90, outcome_id: 31, week_start: "2026-12-28" },
+    Task { id: 2, title: "Make the first impression effortless", goal_id: 1, day: today_ix.to_i64(), done: false, secs: 3600, start_min: 660, dur_min: 60, estimate_min: 60, outcome_id: 31, week_start: "2026-12-28" },
+    Task { id: 3, title: "Outline this week's essay", goal_id: 2, day: today_ix.to_i64(), done: false, secs: 0, start_min: 0, dur_min: 0, estimate_min: 60, outcome_id: 32, week_start: "2026-12-28" },
+    Task { id: 4, title: "Easy 5 km, headphones stay home", goal_id: 3, day: today_ix.to_i64(), done: false, secs: 0, start_min: 0, dur_min: 0, estimate_min: 30, outcome_id: 33, week_start: "2026-12-28" },
+    Task { id: 5, title: "Read a chapter, take notes", goal_id: 4, day: today_ix.to_i64(), done: true, secs: 1800, start_min: 750, dur_min: 30 },
+    Task { id: 6, title: "Sort the ideas worth keeping", goal_id: 1, day: today_ix.to_i64(), done: true, secs: 5400, start_min: 540, dur_min: 90 },
+    Task { id: 11, title: "Explore three directions", goal_id: 1, day: 0i64, done: true, secs: 2700, start_min: 0, dur_min: 0 },
+    Task { id: 12, title: "Read for 30 minutes", goal_id: 4, day: 0i64, done: true, secs: 1800, start_min: 0, dur_min: 0 },
+    Task { id: 13, title: "Build the first prototype", goal_id: 1, day: 1i64, done: true, secs: 3600, start_min: 0, dur_min: 0 },
+    Task { id: 14, title: "Hill intervals, keep going", goal_id: 3, day: 1i64, done: true, secs: 2400, start_min: 0, dur_min: 0 },
+    Task { id: 15, title: "Rework the homepage", goal_id: 1, day: 2i64, done: true, secs: 3000, start_min: 0, dur_min: 0 },
+    Task { id: 16, title: "Collect notes on a new language", goal_id: 4, day: 2i64, done: true, secs: 2100, start_min: 0, dur_min: 0 },
+    Task { id: 17, title: "Prepare the weekly review", goal_id: 2, day: 3i64, done: false, secs: 0, start_min: 0, dur_min: 0, estimate_min: 30, outcome_id: 32, week_start: "2026-12-28" },
+    Task { id: 18, title: "Strength training, short and sharp", goal_id: 3, day: 3i64, done: true, secs: 1800, start_min: 0, dur_min: 0 },
+    Task { id: 19, title: "Long run, enjoy the route", goal_id: 3, day: 5i64, done: false, secs: 0, start_min: 0, dur_min: 0 },
+    Task { id: 20, title: "Slow morning with a good book", goal_id: 4, day: 5i64, done: false, secs: 0, start_min: 0, dur_min: 0 },
+    Task { id: 21, title: "Plan the week in peace", goal_id: 2, day: 6i64, done: false, secs: 0, start_min: 0, dur_min: 0, estimate_min: 30, outcome_id: 32, week_start: "2026-12-28" },
+    Task { id: 41, title: "Ship the new start page", goal_id: 1, day: -1i64, done: false, secs: 0, start_min: 0, dur_min: 0, estimate_min: 120, outcome_id: 31, week_start: "2026-12-28" },
+    Task { id: 42, title: "Collect reader questions", goal_id: 2, day: -1i64, done: false, secs: 0, start_min: 0, dur_min: 0, estimate_min: 30, outcome_id: 32, week_start: "2026-12-28" },
+    Task { id: 43, title: "Book the physio check", goal_id: 3, day: -1i64, done: false, secs: 0, start_min: 0, dur_min: 0, estimate_min: 15, outcome_id: 0, week_start: "2026-12-28" },
+]
+}
+
+pub fn seed_model(today_ix: u64) -> Model {
+    let s = Model { today_ix: today_ix }
+    s.goals = seed_goals()
+    s.tasks = seed_tasks(today_ix)
+    s
+}
+
+pub fn to_doc(s: Model) -> Doc {
+    Doc {
+        goals: s.goals.clone(), tasks: s.tasks.clone(), next_id: s.next_id,
+        week_goal_h: s.week_goal_h, dark: s.dark,
+        week_secs: s.week_secs.clone(), other_secs: s.other_secs,
+        week_plan: s.week_plan.clone(), week_records: s.week_records.clone(),
+        settings: s.settings.clone(), onboarded: s.onboarded,
+        dismissed_hints: s.dismissed_hints.clone(),
+    }
+}
+
+pub fn apply_doc(mut s: Model, move d: Doc) {
+    s.goals = move d.goals
+    s.tasks = move d.tasks
+    s.next_id = d.next_id
+    s.week_goal_h = d.week_goal_h
+    s.dark = d.dark
+    if d.week_secs.len() == 7 { s.week_secs = move d.week_secs }
+    s.other_secs = d.other_secs
+    s.week_plan = move d.week_plan
+    s.week_records = move d.week_records
+    s.settings = move d.settings
+    s.onboarded = d.onboarded
+    s.dismissed_hints = move d.dismissed_hints
+    s.doc_loaded = true
+    if s.goals.len() > 0 { s.draft_goal = s.goals[0].id }
+    s.running_id = 0
+    s.dirty = false
+}
+
+pub fn pad2(n: u64) -> str {
+    if n < 10 { "0${n}" } else { "${n}" }
+}
+
+pub fn fmt_timer(secs: u64) -> str {
+    let h = secs / 3600
+    let m = (secs % 3600) / 60
+    let sec = secs % 60
+    if h > 0 { "${h}:${pad2(m)}:${pad2(sec)}" } else { "${pad2(m)}:${pad2(sec)}" }
+}
+
+pub fn fmt_hours(secs: u64) -> str {
+    let tenths = (secs * 10 + 1800) / 3600
+    "${tenths / 10}.${tenths % 10}"
+}
+
+pub fn fmt_clock(mins: u64) -> str {
+    "${pad2(mins / 60)}:${pad2(mins % 60)}"
+}
+
+pub fn goal_at(s: Model, id: u64) -> Goal {
+    for i in 0..s.goals.len() {
+        if s.goals[i].id == id { return s.goals[i].clone() }
+    }
+    Goal { id: 0, name: "No goal", color: 5, archived: false, base_secs: 0 }
+}
+
+pub fn task_at(s: Model, id: u64) -> Task {
+    for i in 0..s.tasks.len() {
+        if s.tasks[i].id == id { return s.tasks[i].clone() }
+    }
+    Task { id: 0, title: "No task selected", goal_id: 0, day: s.today_ix.to_i64(), done: false, secs: 0, start_min: 0, dur_min: 0 }
+}
+
+pub fn today_secs(s: Model) -> u64 {
+    let total: u64 = 0
+    for i in 0..s.tasks.len() {
+        if s.tasks[i].day == s.today_ix.to_i64() { total += s.tasks[i].secs }
+    }
+    total
+}
+
+pub fn day_secs(s: Model, day: u64) -> u64 {
+    if day == s.today_ix { return today_secs(s) }
+    if day < s.today_ix && day < s.week_secs.len() { return s.week_secs[day] }
+    0
+}
+
+pub fn week_total_secs(s: Model) -> u64 {
+    let total: u64 = 0
+    for d in 0..7u64 { total += day_secs(s, d) }
+    total
+}
+
+pub fn goal_week_secs(s: Model, goal_id: u64) -> u64 {
+    let total = goal_at(s, goal_id).base_secs
+    for i in 0..s.tasks.len() {
+        if s.tasks[i].goal_id == goal_id { total += s.tasks[i].secs }
+    }
+    total
+}
+
+
+pub fn is_leap(year: u64) -> bool {
+    (year % 4 == 0 && year % 100 != 0) || year % 400 == 0
+}
+
+pub fn days_in_month(year: u64, month: u64) -> u64 {
+    match month {
+        2 => if is_leap(year) { 29 } else { 28 }
+        4 => 30
+        6 => 30
+        9 => 30
+        11 => 30
+        _ => 31
+    }
+}
+
+// Days since 1970-01-01 (Howard Hinnant's days_from_civil), for calendar math.
+pub fn days_from_civil(year: u64, month: u64, day: u64) -> i64 {
+    let y = if month <= 2 { year.to_i64() - 1 } else { year.to_i64() }
+    let era = if y >= 0 { y } else { y - 399 } / 400
+    let yoe = y - era * 400
+    let mp = if month > 2 { month.to_i64() - 3 } else { month.to_i64() + 9 }
+    let doy = (153 * mp + 2) / 5 + day.to_i64() - 1
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy
+    era * 146097 + doe - 719468
+}
+
+// Weekday Mon=0..Sun=6. 1970-01-01 was a Thursday (=3).
+pub fn weekday_of(year: u64, month: u64, day: u64) -> u64 {
+    let d = days_from_civil(year, month, day) + 3
+    let r = d % 7
+    (if r < 0 { r + 7 } else { r }).to_u64()
+}
+
+// Displayed calendar month as (year, month) from current month + offset.
+pub fn cal_year_month(s: Model) -> (u64, u64) {
+    let total = s.cur_year.to_i64() * 12 + (s.cur_month.to_i64() - 1) + s.cal_offset
+    ((total / 12).to_u64(), (total % 12 + 1).to_u64())
+}
+
+pub fn month_name_de(month: u64) -> str {
+    match month {
+        1 => "January"
+        2 => "February"
+        3 => "March"
+        4 => "April"
+        5 => "May"
+        6 => "June"
+        7 => "July"
+        8 => "August"
+        9 => "September"
+        10 => "October"
+        11 => "November"
+        _ => "December"
+    }
+}
+
+// Shortens a title to at most max bytes (on a char boundary) with an ellipsis.
+pub fn short_title(title: str, max: u64) -> str {
+    if title.len() <= max { return title.clone() }
+    let cut = title.floor_char_boundary(max - 1)
+    "${title[0..cut]}…"
+}
+
+pub fn first_open_today(s: Model) -> u64 {
+    for i in 0..s.tasks.len() {
+        if s.tasks[i].day == s.today_ix.to_i64() && !s.tasks[i].done { return s.tasks[i].clone().id }
+    }
+    s.focus_id
+}
+
+// ---- Weekly planning ----
+
+pub fn outcome_limit(s: Model) -> u64 {
+    if s.settings.outcome_limit == 0 || s.settings.outcome_limit > 5 { 5 } else { s.settings.outcome_limit }
+}
+
+pub fn capacity_min(s: Model) -> u64 {
+    if s.settings.capacity_custom {
+        let total: u64 = 0
+        for i in 0..s.settings.capacity_day_h.len() { total += s.settings.capacity_day_h[i] * 60 }
+        return total
+    }
+    s.week_goal_h * 60
+}
+
+pub fn hint_seen(s: Model, key: str) -> bool {
+    for i in 0..s.dismissed_hints.len() {
+        if s.dismissed_hints[i] == key { return true }
+    }
+    false
+}
+
+pub fn planned_min(s: Model) -> u64 {
+    let total: u64 = 0
+    for i in 0..s.tasks.len() {
+        let t = s.tasks[i]
+        if !t.done && t.day >= -1i64 { total += t.estimate_min }
+    }
+    total
+}
+
+pub fn budget_min(s: Model, goal_id: u64) -> u64 {
+    for i in 0..s.week_plan.budgets.len() {
+        if s.week_plan.budgets[i].goal_id == goal_id { return s.week_plan.budgets[i].planned_min }
+    }
+    0
+}
+
+pub fn budget_total_min(s: Model) -> u64 {
+    let total: u64 = 0
+    for i in 0..s.week_plan.budgets.len() { total += s.week_plan.budgets[i].planned_min }
+    total
+}
+
+pub fn goal_planned_min(s: Model, goal_id: u64) -> u64 {
+    let total: u64 = 0
+    for i in 0..s.tasks.len() {
+        let t = s.tasks[i]
+        if t.goal_id == goal_id && !t.done && t.day >= -1i64 { total += t.estimate_min }
+    }
+    total
+}
+
+pub fn outcome_at(s: Model, id: u64) -> Outcome {
+    for i in 0..s.week_plan.outcomes.len() {
+        if s.week_plan.outcomes[i].id == id { return s.week_plan.outcomes[i].clone() }
+    }
+    Outcome { id: 0, title: "", goal_id: 0, state: 0 }
+}
+
+pub fn leftover_count(s: Model) -> u64 {
+    let n: u64 = 0
+    for i in 0..s.tasks.len() {
+        let t = s.tasks[i]
+        if !t.done && t.day >= 0i64 && t.day < s.today_ix.to_i64() { n += 1 }
+    }
+    n
+}
+
+pub fn fmt_min(mins: u64) -> str {
+    if mins == 0 { return "0 min" }
+    if mins < 60 { return "${mins} min" }
+    let h = mins / 60
+    let m = mins % 60
+    if m == 0 { "${h} h" } else { "${h} h ${m} min" }
+}
+
+pub fn fmt_min_short(mins: u64) -> str {
+    if mins == 0 { return "+ est" }
+    if mins < 60 { return "${mins}m" }
+    if mins % 60 == 0 { return "${mins / 60}h" }
+    "${mins / 60}h${mins % 60}"
+}
+
+pub fn civil_from_days(z_in: i64) -> (u64, u64, u64) {
+    let z = z_in + 719468
+    let era = if z >= 0 { z } else { z - 146096 } / 146097
+    let doe = z - era * 146097
+    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365
+    let y = yoe + era * 400
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100)
+    let mp = (5 * doy + 2) / 153
+    let d = doy - (153 * mp + 2) / 5 + 1
+    let m = if mp < 10 { mp + 3 } else { mp - 9 }
+    let year = if m <= 2 { y + 1 } else { y }
+    (year.to_u64(), m.to_u64(), d.to_u64())
+}
+
+pub fn iso_date(year: u64, month: u64, day: u64) -> str {
+    "${year}-${pad2(month)}-${pad2(day)}"
+}
+
+pub fn monday_iso(year: u64, month: u64, day: u64) -> str {
+    let serial = days_from_civil(year, month, day)
+    let wd = weekday_of(year, month, day).to_i64()
+    let (y, m, d) = civil_from_days(serial - wd)
+    iso_date(y, m, d)
+}
+
+priv fn archive_week(mut s: Model) {
+    if s.week_plan.week_start.is_empty() { return }
+    for i in 0..s.week_records.len() {
+        if s.week_records[i].week_start == s.week_plan.week_start { return }
+    }
+    let done: u64 = 0
+    for i in 0..s.week_plan.outcomes.len() {
+        if s.week_plan.outcomes[i].state == 1 { done += 1 }
+    }
+    s.week_records.push(WeekRecord {
+        week_start: s.week_plan.week_start.clone(),
+        planned_min: planned_min(s),
+        tracked_min: week_total_secs(s) / 60,
+        outcomes_done: done,
+        outcomes_total: s.week_plan.outcomes.len(),
+    })
+}
+
+// Real week rollover: archive the old week, keep unfinished work visible
+// for an explicit carry decision in the Monday ritual. Nothing is moved
+// or deleted silently.
+pub fn rollover(mut s: Model, move current_week_start: str) {
+    s.week_start_current = current_week_start.clone()
+    if s.week_plan.week_start.is_empty() {
+        s.week_plan.week_start = move current_week_start
+        return
+    }
+    if s.week_plan.week_start == current_week_start { return }
+    if !s.doc_loaded {
+        // Fresh sample data: just adopt the current week.
+        s.week_plan.week_start = move current_week_start
+        return
+    }
+    archive_week(mut s)
+    s.week_plan.week_start = move current_week_start
+    s.week_plan.planned = false
+    s.week_plan.reviewed = false
+    s.ritual = 1
+    s.ritual_step = 1
+    s.dirty = true
+}
+
+pub fn sync_outcome_drafts(mut s: Model) {
+    let drafts: Vec<str> = ["", "", "", "", ""]
+    let goals: Vec<u64> = [1, 2, 3, 1, 2]
+    for i in 0..s.week_plan.outcomes.len() {
+        if i < 5 {
+            drafts[i] = s.week_plan.outcomes[i].title.clone()
+            goals[i] = s.week_plan.outcomes[i].goal_id
+        }
+    }
+    s.outcome_drafts = move drafts
+    s.outcome_goals = move goals
+}
+
+priv fn save_outcomes(mut s: Model) {
+    let out: Vec<Outcome> = []
+    let limit = outcome_limit(s)
+    for i in 0..limit {
+        let title = s.outcome_drafts[i].trim()
+        if !title.is_empty() {
+            let existing = if i < s.week_plan.outcomes.len() { s.week_plan.outcomes[i].id } else { 0 }
+            let id = if existing != 0 { existing } else { s.next_id }
+            if existing == 0 { s.next_id += 1 }
+            let state = if i < s.week_plan.outcomes.len() { s.week_plan.outcomes[i].state } else { 0 }
+            let refl = if i < s.week_plan.outcomes.len() { s.week_plan.outcomes[i].reflection.clone() } else { "" }
+            out.push(Outcome { id: id, title: move title, goal_id: if s.settings.outcome_goal_link { s.outcome_goals[i] } else { 0 }, state: state, reflection: move refl })
+        }
+    }
+    s.week_plan.outcomes = move out
+    s.dirty = true
+}
+
+
+priv fn set_task(mut s: Model, move t: Task) {
+    let out: Vec<Task> = []
+    let tid = t.id
+    for i in 0..s.tasks.len() {
+        if s.tasks[i].id == tid { out.push(t.clone()) } else { out.push(s.tasks[i].clone()) }
+    }
+    s.tasks = move out
+}
+
+priv fn ensure_tick(mut s: Model, mut cmds: ui.Cmds<Msg>) {
+    if s.running_id != 0 && s.scheduled_gen != s.gen {
+        s.scheduled_gen = s.gen
+        cmds.after(std.time.seconds(1), Msg.Tick(s.gen))
+    }
+}
+
+priv fn stop_timer(mut s: Model) {
+    s.running_id = 0
+    s.gen += 1
+}
+
+priv fn start_timer(mut s: Model, id: u64, mut cmds: ui.Cmds<Msg>) {
+    s.running_id = id
+    s.focus_id = id
+    s.gen += 1
+    ensure_tick(mut s, mut cmds)
+}
+
+priv fn add_task(mut s: Model, title: str, day: i64, top: bool) {
+    let clean = title.trim()
+    if clean.is_empty() { return }
+    let t = Task {
+        id: s.next_id, title: move clean, goal_id: s.draft_goal,
+        day: day, done: false, secs: 0, start_min: 0, dur_min: 0,
+        estimate_min: 0, outcome_id: 0, week_start: s.week_plan.week_start.clone(),
+    }
+    s.next_id += 1
+    if top {
+        let out: Vec<Task> = [move t]
+        for i in 0..s.tasks.len() { out.push(s.tasks[i].clone()) }
+        s.tasks = move out
+    } else {
+        s.tasks.push(move t)
+    }
+    s.dirty = true
+}
+
+pub fn on(mut s: Model, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
+    match move msg {
+        Msg.Nav(v) => {
+            if v == 3 {
+                s.prev_view = s.view
+                if s.focus_id == 0 { s.focus_id = first_open_today(s) }
+            }
+            s.view = v
+            s.palette_open = false
+        }
+        Msg.Back => { s.view = s.prev_view }
+        Msg.Escape => {
+            if s.settings_open { s.settings_open = false }
+            else if s.ritual != 0 { s.ritual = 0 }
+            else if s.palette_open { s.palette_open = false }
+            else if s.view == 3 { s.view = s.prev_view }
+        }
+        Msg.EnterKey => {
+            if s.palette_open {
+                s.palette_open = false
+            } else if s.view == 0 {
+                add_task(mut s, s.draft, s.today_ix.to_i64(), s.draft_top)
+                s.draft = ""
+            } else if s.view == 4 {
+                let name = s.goal_draft.trim()
+                if !name.is_empty() {
+                    s.goals.push(Goal { id: s.next_id, name: move name, color: s.goal_color, archived: false, base_secs: 0 })
+                    s.next_id += 1
+                    s.goal_draft = ""
+                    s.dirty = true
+                }
+            }
+        }
+        Msg.NewKey => {
+            if s.view != 0 { s.view = 0 }
+            s.palette_open = false
+        }
+        Msg.FocusKey => {
+            s.prev_view = s.view
+            s.focus_id = if s.running_id != 0 { s.running_id } else { first_open_today(s) }
+            s.view = 3
+        }
+        Msg.PaletteKey => {
+            s.palette_open = !s.palette_open
+            if s.palette_open { s.search = "" }
+        }
+        Msg.PaletteClose => { s.palette_open = false }
+        Msg.Search(q) => { s.search = move q }
+        Msg.PalettePick(id) => {
+            s.palette_open = false
+            s.prev_view = s.view
+            s.focus_id = id
+            s.view = 3
+        }
+        Msg.ToggleDark => { s.dark = !s.dark; s.dirty = true }
+        Msg.SetDraft(t) => { s.draft = move t }
+        Msg.AddTask => {
+            add_task(mut s, s.draft, s.today_ix.to_i64(), s.draft_top)
+            s.draft = ""
+        }
+        Msg.ToggleTop => { s.draft_top = !s.draft_top }
+        Msg.PickGoal(id) => { s.draft_goal = id }
+        Msg.SetPlanDraft(day, t) => {
+            let out: Vec<str> = []
+            for i in 0..7u64 {
+                if i == day { out.push(t.clone()) } else { out.push(s.plan_drafts[i].clone()) }
+            }
+            s.plan_drafts = move out
+        }
+        Msg.AddPlan(day) => {
+            add_task(mut s, s.plan_drafts[day], day.to_i64(), false)
+            let out: Vec<str> = []
+            for i in 0..7u64 {
+                if i == day { out.push("") } else { out.push(s.plan_drafts[i].clone()) }
+            }
+            s.plan_drafts = move out
+        }
+        Msg.ToggleDone(id) => {
+            let t = task_at(s, id)
+            if t.id != 0 {
+                t.done = !t.done
+                if t.done && s.running_id == id { stop_timer(mut s) }
+                set_task(mut s, move t)
+                s.dirty = true
+            }
+        }
+        Msg.DeleteTask(id) => {
+            if s.running_id == id { stop_timer(mut s) }
+            let out: Vec<Task> = []
+            for i in 0..s.tasks.len() {
+                if s.tasks[i].id != id { out.push(s.tasks[i].clone()) }
+            }
+            s.tasks = move out
+            s.dirty = true
+        }
+        Msg.PlayPause(id) => {
+            if s.running_id == id { stop_timer(mut s) }
+            else { start_timer(mut s, id, mut cmds) }
+        }
+        Msg.OpenFocus(id) => {
+            s.prev_view = s.view
+            s.focus_id = id
+            s.view = 3
+            if s.running_id != id { start_timer(mut s, id, mut cmds) }
+        }
+        Msg.MoveTask(id, dir) => {
+            let t = task_at(s, id)
+            if t.id != 0 {
+                if dir == 0 && t.day > -1i64 { t.day -= 1 }
+                if dir == 1 && t.day < 6i64 { t.day += 1 }
+                set_task(mut s, move t)
+                s.dirty = true
+            }
+        }
+        Msg.FocusComplete => {
+            let t = task_at(s, s.focus_id)
+            if t.id != 0 {
+                t.done = true
+                set_task(mut s, move t)
+                s.dirty = true
+            }
+            stop_timer(mut s)
+            s.view = s.prev_view
+        }
+        Msg.SetGoalDraft(t) => { s.goal_draft = move t }
+        Msg.PickColor(c) => { s.goal_color = c }
+        Msg.AddGoal => {
+            let name = s.goal_draft.trim()
+            if !name.is_empty() {
+                s.goals.push(Goal { id: s.next_id, name: move name, color: s.goal_color, archived: false, base_secs: 0 })
+                s.next_id += 1
+                s.goal_draft = ""
+                s.dirty = true
+            }
+        }
+        Msg.ArchiveGoal(id) => {
+            let out: Vec<Goal> = []
+            for i in 0..s.goals.len() {
+                let g = s.goals[i].clone()
+                if g.id == id { g.archived = !g.archived }
+                out.push(move g)
+            }
+            s.goals = move out
+            s.dirty = true
+        }
+        Msg.WeekGoalStep(dir) => {
+            if dir == 0 && s.week_goal_h > 1 { s.week_goal_h -= 1 }
+            if dir == 1 && s.week_goal_h < 60 { s.week_goal_h += 1 }
+            s.dirty = true
+        }
+        Msg.Tick(g) => {
+            if g == s.gen && s.running_id != 0 {
+                s.scheduled_gen = 0
+                let t = task_at(s, s.running_id)
+                if t.id != 0 && !t.done {
+                    t.secs += 1
+                    if t.dur_min > 0 && t.secs / 60 > t.dur_min { t.dur_min = t.secs / 60 }
+                    set_task(mut s, move t)
+                }
+                ensure_tick(mut s, mut cmds)
+            } else if s.scheduled_gen == g {
+                s.scheduled_gen = 0
+                ensure_tick(mut s, mut cmds)
+            }
+        }
+        Msg.DismissNotice => { s.notice = "" }
+        Msg.CalStep(dir) => {
+            if dir == 0 && s.cal_offset > -24 { s.cal_offset -= 1 }
+            if dir == 1 && s.cal_offset < 24 { s.cal_offset += 1 }
+            if dir == 2 { s.cal_offset = 0 }
+        }
+        Msg.CalDay(day) => {
+            // Day of the current week: today -> Today, otherwise -> Plan.
+            s.view = if day == s.today_ix { 0 } else { 1 }
+        }
+        Msg.SetWeekDraft(t) => { s.week_draft = move t }
+        Msg.PickEstimate(mins) => { s.week_estimate = mins }
+        Msg.AddWeekTask => {
+            let title = s.week_draft.trim()
+            if !title.is_empty() {
+                s.tasks.push(Task {
+                    id: s.next_id, title: move title, goal_id: s.draft_goal,
+                    day: -1i64, done: false, secs: 0, start_min: 0, dur_min: 0,
+                    estimate_min: s.week_estimate, outcome_id: 0,
+                    week_start: s.week_plan.week_start.clone(),
+                })
+                s.next_id += 1
+                s.week_draft = ""
+                s.dirty = true
+            }
+        }
+        Msg.CycleEstimate(id) => {
+            let t = task_at(s, id)
+            if t.id != 0 {
+                t.estimate_min = match t.estimate_min {
+                    0 => 15
+                    15 => 30
+                    30 => 60
+                    60 => 90
+                    90 => 120
+                    _ => 0
+                }
+                set_task(mut s, move t)
+                s.dirty = true
+            }
+        }
+        Msg.SetOutcomeDraft(slot, t) => {
+            if slot < 5 { s.outcome_drafts[slot] = move t }
+        }
+        Msg.CycleOutcomeGoal(slot) => {
+            if slot < 5 && s.goals.len() > 0 {
+                let cur = s.outcome_goals[slot]
+                let next = s.goals[0].id
+                for i in 0..s.goals.len() {
+                    if s.goals[i].id == cur && i + 1 < s.goals.len() {
+                        next = s.goals[i + 1].id
+                    }
+                }
+                s.outcome_goals[slot] = next
+            }
+        }
+        Msg.SaveOutcomes => { save_outcomes(mut s) }
+        Msg.BudgetStep(goal_id, dir) => {
+            let found = false
+            let out: Vec<Budget> = []
+            for i in 0..s.week_plan.budgets.len() {
+                let b = s.week_plan.budgets[i]
+                if b.goal_id == goal_id {
+                    found = true
+                    if dir == 1 && b.planned_min < 3600 { b.planned_min += 30 }
+                    if dir == 0 && b.planned_min >= 30 { b.planned_min -= 30 }
+                }
+                out.push(move b)
+            }
+            if !found && dir == 1 {
+                out.push(Budget { goal_id: goal_id, planned_min: 30 })
+            }
+            s.week_plan.budgets = move out
+            s.dirty = true
+        }
+        Msg.OpenRitual(kind) => {
+            s.ritual = kind
+            s.ritual_step = 0
+            sync_outcome_drafts(mut s)
+        }
+        Msg.RitualStep(dir) => {
+            let max_step = if s.ritual == 1 { 5 } else { 3 }
+            if dir == 1 && s.ritual_step < max_step {
+                if s.ritual == 1 && s.ritual_step == 2 { save_outcomes(mut s) }
+                s.ritual_step += 1
+            }
+            if dir == 0 && s.ritual_step > 0 { s.ritual_step -= 1 }
+        }
+        Msg.CloseRitual => { s.ritual = 0 }
+        Msg.CarryTask(id, action) => {
+            // 0 carry to week list, 1 someday, 2 drop.
+            if action == 2 {
+                let out: Vec<Task> = []
+                for i in 0..s.tasks.len() {
+                    if s.tasks[i].id != id { out.push(s.tasks[i].clone()) }
+                }
+                s.tasks = move out
+            } else {
+                let t = task_at(s, id)
+                if t.id != 0 {
+                    t.day = if action == 1 { -2i64 } else { -1i64 }
+                    t.week_start = s.week_plan.week_start.clone()
+                    set_task(mut s, move t)
+                }
+            }
+            s.dirty = true
+        }
+        Msg.OutcomeState(id, state) => {
+            let out: Vec<Outcome> = []
+            for i in 0..s.week_plan.outcomes.len() {
+                let o = s.week_plan.outcomes[i].clone()
+                if o.id == id { o.state = state }
+                out.push(move o)
+            }
+            s.week_plan.outcomes = move out
+            s.dirty = true
+        }
+        Msg.FinishRitual => {
+            if s.ritual == 1 {
+                save_outcomes(mut s)
+                s.week_plan.planned = true
+                s.ritual = 0
+                s.view = 1
+            } else if s.ritual == 2 {
+                archive_week(mut s)
+                s.week_plan.reviewed = true
+                s.ritual = 0
+                s.view = 5
+            }
+            s.dirty = true
+        }
+        Msg.LeftoverAction(id, action) => {
+            // 0 today, 1 week list, 2 drop.
+            if action == 2 {
+                let out: Vec<Task> = []
+                for i in 0..s.tasks.len() {
+                    if s.tasks[i].id != id { out.push(s.tasks[i].clone()) }
+                }
+                s.tasks = move out
+            } else {
+                let t = task_at(s, id)
+                if t.id != 0 {
+                    t.day = if action == 1 { -1i64 } else { s.today_ix.to_i64() }
+                    set_task(mut s, move t)
+                }
+            }
+            s.dirty = true
+        }
+        Msg.CycleOutcomeLink(id) => {
+            let t = task_at(s, id)
+            if t.id != 0 {
+                let next = 0
+                if t.outcome_id == 0 && s.week_plan.outcomes.len() > 0 {
+                    next = s.week_plan.outcomes[0].id
+                } else {
+                    for i in 0..s.week_plan.outcomes.len() {
+                        if s.week_plan.outcomes[i].id == t.outcome_id && i + 1 < s.week_plan.outcomes.len() {
+                            next = s.week_plan.outcomes[i + 1].id
+                        }
+                    }
+                }
+                t.outcome_id = next
+                set_task(mut s, move t)
+                s.dirty = true
+            }
+        }
+
+        Msg.OpenSettings => { s.settings_open = true }
+        Msg.CloseSettings => { s.settings_open = false }
+        Msg.SetRitualTiming(v) => { s.settings.ritual_timing = v; s.dirty = true }
+        Msg.SetOutcomeLimit(v) => { s.settings.outcome_limit = v; s.dirty = true }
+        Msg.ToggleOutcomeLink => {
+            s.settings.outcome_goal_link = !s.settings.outcome_goal_link
+            s.dirty = true
+        }
+        Msg.SetBudgetMode(v) => { s.settings.budget_mode = v; s.dirty = true }
+        Msg.ToggleCapacityCustom => {
+            s.settings.capacity_custom = !s.settings.capacity_custom
+            s.dirty = true
+        }
+        Msg.CapacityDayStep(day, dir) => {
+            if day < s.settings.capacity_day_h.len() {
+                if dir == 1 && s.settings.capacity_day_h[day] < 16 { s.settings.capacity_day_h[day] += 1 }
+                if dir == 0 && s.settings.capacity_day_h[day] > 0 { s.settings.capacity_day_h[day] -= 1 }
+                s.settings.capacity_custom = true
+                s.dirty = true
+            }
+        }
+        Msg.SetReflection(id, text) => {
+            let out: Vec<Outcome> = []
+            for i in 0..s.week_plan.outcomes.len() {
+                let o = s.week_plan.outcomes[i].clone()
+                if o.id == id { o.reflection = text.clone() }
+                out.push(move o)
+            }
+            s.week_plan.outcomes = move out
+            s.dirty = true
+        }
+        Msg.OnboardStep(dir) => {
+            if dir == 1 && s.onboard_step < 9 { s.onboard_step += 1 }
+            if dir == 0 && s.onboard_step > 0 { s.onboard_step -= 1 }
+        }
+        Msg.SetOnboardName(t) => { s.settings.name = move t }
+        Msg.SetOnboardGoal(t) => { s.onboard_goal = move t }
+        Msg.OnboardSkip => {
+            s.onboarded = true
+            s.onboard_step = 0
+            s.dirty = true
+        }
+        Msg.OnboardFinish => {
+            let goal_name = s.onboard_goal.trim()
+            if !goal_name.is_empty() {
+                // Start clean with the user's own first goal instead of samples.
+                s.goals = [Goal { id: 1, name: move goal_name, color: 0, archived: false, base_secs: 0 }]
+                s.tasks = []
+                s.week_plan.outcomes = []
+                s.week_plan.budgets = [Budget { goal_id: 1, planned_min: 240 }]
+                s.week_plan.planned = false
+                s.week_plan.reviewed = false
+                s.week_secs = [0, 0, 0, 0, 0, 0, 0]
+                s.other_secs = 0
+                s.draft_goal = 1
+                s.next_id = 100
+            }
+            s.onboarded = true
+            s.onboard_step = 0
+            s.view = 0
+            s.dirty = true
+        }
+        Msg.RestartOnboarding => {
+            s.settings_open = false
+            s.onboarded = false
+            s.onboard_step = 0
+        }
+        Msg.DismissHint(key) => {
+            if !hint_seen(s, key) {
+                s.dismissed_hints.push(move key)
+                s.dirty = true
+            }
+        }
+        Msg.PlaceTask(id, day) => {
+            let t = task_at(s, id)
+            if t.id != 0 && day <= 6 {
+                t.day = day.to_i64()
+                set_task(mut s, move t)
+                s.dirty = true
+            }
+        }
+    }
+    cmds
+}

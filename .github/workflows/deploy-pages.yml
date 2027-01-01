@@ -1,0 +1,81 @@
+name: Deploy site and web version to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+env:
+  BLOOD_VERSION: "0.0.30"
+
+jobs:
+  build:
+    name: Build web version
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install Blood
+        run: |
+          curl -fsSL https://blood-lang.org/install.sh | sh
+          echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
+
+      - name: Check and test
+        run: |
+          blood check
+          blood test
+
+      - name: Check out Blood sources for the web host
+        uses: actions/checkout@v4
+        with:
+          repository: anomalyco/blood
+          path: blood-src
+          fetch-depth: 1
+
+      - name: Build web version
+        env:
+          BLOOD_SRC: ${{ github.workspace }}/blood-src
+        run: bash ./web/build-web.sh
+
+      - name: Assemble site (landing page at /, app at /app/)
+        run: |
+          rm -rf dist-site
+          mkdir -p dist-site/app
+          cp -R site/. dist-site/
+          cp -R dist-web/. dist-site/app/
+          test -f dist-site/index.html
+          test -f dist-site/app/index.html
+          test -f dist-site/privacy.html
+          test -f dist-site/imprint.html
+          test -f dist-site/presskit.html
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist-site
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v4

@@ -1,0 +1,100 @@
+// Web exports for browser storage (appended to the preview file by
+// web/build-web.sh, namespace preview). The JS host (web/storage.js) reads
+// the state as JSON from the Wasm module, stores it in localStorage, and
+// restores it on the next start. It also passes the real date from the
+// browser, because the Blood browser host does not provide a clock.
+@export("read_surface_superfocus_export")
+pub fn read_surface_superfocus_export(handle: u64, mut out: [u8]) -> u32 {
+    let .Some(s) = std.hot.try_box_take<State>(handle) else { return 0u32 }
+    defer { std.hot.box_put<State>(handle, move s) }
+    let json = std.json.encode(to_doc(s.model))
+    let bytes = std.bytes.of_str(json)
+    let n = bytes.len()
+    if out.len() >= n {
+        for i in 0..n {
+            out[i] = bytes[i]
+        }
+    }
+    n.to_u32()
+}
+
+@export("read_surface_superfocus_import")
+pub fn read_surface_superfocus_import(handle: u64, data: [u8]) -> bool {
+    let .Some(s) = std.hot.try_box_take<State>(handle) else { return false }
+    defer { std.hot.box_put<State>(handle, move s) }
+    let text: Option<str> = try std.text.from_utf8_slice(data)
+    if text is .Some(json) {
+        let decoded: Option<Doc> = try std.json.decode<Doc>(json)
+        if decoded is .Some(doc) {
+            apply_doc(mut s.model, move doc)
+            return true
+        }
+    }
+    false
+}
+
+@export("read_surface_superfocus_today")
+pub fn read_surface_superfocus_today(
+    handle: u64, today_ix: u64, now_min: u64, day_nums_packed: u64,
+    move_seed: bool, date_label: [u8], week_label: [u8],
+) -> bool {
+    let .Some(s) = std.hot.try_box_take<State>(handle) else { return false }
+    defer { std.hot.box_put<State>(handle, move s) }
+    if today_ix > 6 { return false }
+    if move_seed && today_ix != s.model.today_ix {
+        // Sample data: move the seed "today" tasks to the real weekday so
+        // the Today view is correct on first start.
+        let old = s.model.today_ix.to_i64()
+        let out: Vec<Task> = []
+        for i in 0..s.model.tasks.len() {
+            let t = s.model.tasks[i].clone()
+            if t.day == old { t.day = today_ix.to_i64() }
+            out.push(move t)
+        }
+        s.model.tasks = move out
+    }
+    s.model.today_ix = today_ix
+    s.model.now_min = now_min
+    let nums: Vec<u64> = []
+    for i in 0..7u64 {
+        nums.push((day_nums_packed >> (i * 5)) & 31)
+    }
+    if nums[today_ix] >= 1 && nums[today_ix] <= 31 {
+        s.model.today_day = nums[today_ix]
+    }
+    s.model.day_nums = move nums
+    let label: Option<str> = try std.text.from_utf8_slice(date_label)
+    if label is .Some(text) {
+        if !text.is_empty() {
+            // Derive the month for the calendar view from the label
+            // (e.g. "Friday, January 1"). The year can be supplied via
+            // read_surface_superfocus_calendar, otherwise the default stays.
+            for m in 1..13u64 {
+                if text.contains(month_name_de(m)) { s.model.cur_month = m }
+            }
+            s.model.date_label = move text
+        }
+    }
+    let week: Option<str> = try std.text.from_utf8_slice(week_label)
+    if week is .Some(text) {
+        if !text.is_empty() { s.model.week_label = move text }
+    }
+    true
+}
+
+// Optional: exact date for the calendar view (year/month/day).
+// storage.js can call this after read_surface_superfocus_today;
+// without it, set_today derives month and day from the label/week.
+@export("read_surface_superfocus_calendar")
+pub fn read_surface_superfocus_calendar(handle: u64, year: u64, month: u64, day: u64) -> bool {
+    let .Some(s) = std.hot.try_box_take<State>(handle) else { return false }
+    defer { std.hot.box_put<State>(handle, move s) }
+    if year < 1970 || year > 2100 || month < 1 || month > 12 || day < 1 || day > 31 {
+        return false
+    }
+    s.model.cur_year = year
+    s.model.cur_month = month
+    s.model.today_day = day
+    rollover(mut s.model, move monday_iso(year, month, day))
+    true
+}

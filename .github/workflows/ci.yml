@@ -1,0 +1,69 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  BLOOD_VERSION: "0.0.30"
+
+jobs:
+  check:
+    name: Blood check, test and web build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install Blood
+        run: |
+          curl -fsSL https://blood-lang.org/install.sh | sh
+          echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
+
+      - name: Verify Blood version
+        run: blood --version
+
+      - name: Check
+        run: blood check
+
+      - name: Test
+        run: blood test
+
+      - name: Lint
+        run: blood lint
+
+      - name: Check out Blood sources for the web host
+        uses: actions/checkout@v4
+        with:
+          repository: anomalyco/blood
+          path: blood-src
+          fetch-depth: 1
+
+      - name: Build web version
+        env:
+          BLOOD_SRC: ${{ github.workspace }}/blood-src
+        run: bash ./web/build-web.sh
+
+      - name: Verify web build output
+        run: |
+          test -f dist-web/index.html
+          test -f dist-web/storage.js
+          test -f dist-web/surface.wasm
+
+      - name: Upload web build
+        uses: actions/upload-artifact@v4
+        with:
+          name: superfocus-web
+          path: dist-web
+          if-no-files-found: error
+          retention-days: 14

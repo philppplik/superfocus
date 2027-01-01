@@ -1,0 +1,1573 @@
+namespace superfocus
+
+pub struct Pal {
+    pub bg: ui.Color
+    pub surface: ui.Color
+    pub surface2: ui.Color
+    pub border: ui.Color
+    pub line: ui.Color
+    pub text: ui.Color
+    pub muted: ui.Color
+    pub dim: ui.Color
+    pub accent: ui.Color
+    pub on_accent: ui.Color
+    pub track: ui.Color
+}
+
+pub fn pal(dark: bool) -> Pal {
+    if dark {
+        Pal {
+            bg: ui.Color.from_rgb(0x101116u32, 1.0),
+            surface: ui.Color.from_rgb(0x171821u32, 1.0),
+            surface2: ui.Color.from_rgb(0x1e1f2au32, 1.0),
+            border: ui.Color.from_rgb(0xffffffu32, 0.015),
+            line: ui.Color.from_rgb(0xffffffu32, 0.007),
+            text: ui.Color.from_rgb(0xf5f5f7u32, 1.0),
+            muted: ui.Color.from_rgb(0xa7a8b3u32, 1.0),
+            dim: ui.Color.from_rgb(0x7d7e8cu32, 1.0),
+            accent: ui.Color.from_rgb(0x8b89ffu32, 1.0),
+            on_accent: ui.Color.from_rgb(0x101116u32, 1.0),
+            track: ui.Color.from_rgb(0x262733u32, 1.0),
+        }
+    } else {
+        Pal {
+            bg: ui.Color.from_rgb(0xf5f5f7u32, 1.0),
+            surface: ui.Color.from_rgb(0xffffffu32, 1.0),
+            surface2: ui.Color.from_rgb(0xececf1u32, 1.0),
+            border: ui.Color.from_rgb(0x000000u32, 0.08),
+            line: ui.Color.from_rgb(0x000000u32, 0.04),
+            text: ui.Color.from_rgb(0x101116u32, 1.0),
+            muted: ui.Color.from_rgb(0x55565fu32, 1.0),
+            dim: ui.Color.from_rgb(0x8a8b96u32, 1.0),
+            accent: ui.Color.from_rgb(0x5653d6u32, 1.0),
+            on_accent: ui.Color.from_rgb(0xffffffu32, 1.0),
+            track: ui.Color.from_rgb(0xe2e2eau32, 1.0),
+        }
+    }
+}
+
+pub fn goal_color(idx: u64) -> ui.Color {
+    match idx {
+        0 => ui.Color.from_rgb(0x7c7ae8u32, 1.0)
+        1 => ui.Color.from_rgb(0x3fa7a0u32, 1.0)
+        2 => ui.Color.from_rgb(0x6fa85cu32, 1.0)
+        3 => ui.Color.from_rgb(0xe07a5fu32, 1.0)
+        4 => ui.Color.from_rgb(0xd96c9eu32, 1.0)
+        _ => ui.Color.from_rgb(0x5b8dd9u32, 1.0)
+    }
+}
+
+priv fn clamp01(x: f32) -> f32 {
+    if x < 0.0 { 0.0 } else if x > 1.0 { 1.0 } else { x }
+}
+
+priv fn txt(mut v: ui.View<Msg>, c: ui.Color, size: f32, face: u8) -> ui.StyleId {
+    v.style(ui.Style { color: .Some(c), font: ui.Font.sized(size, face) })
+}
+
+priv fn section_label(mut v: ui.View<Msg>, p: Pal, key: str, label: str) {
+    v.text(key, label, txt(mut v, p.muted, 13.0, ui.FACE_MEDIUM))
+}
+
+priv fn btn(mut v: ui.View<Msg>, p: Pal, key: str, label: str, kind: u64, move msg: Msg) {
+    let bg = match kind {
+        1 => p.surface2
+        2 => p.accent
+        3 => p.surface2
+        _ => ui.Color.clear()
+    }
+    let fg = match kind {
+        2 => p.on_accent
+        3 => p.text
+        1 => p.text
+        _ => p.muted
+    }
+    let st = v.style(ui.Style {
+        bg: .Some(bg), hover_bg: .Some(ui.Color.over_srgb(bg, p.text, 0.08)),
+        pressed_bg: .Some(ui.Color.over_srgb(bg, p.text, 0.14)),
+        color: .Some(fg), hover_color: .Some(p.text),
+        radius: 8.0, pad: ui.Insets.xy(13.0, 7.0),
+        font: ui.Font.sized(13.5, if kind == 3 || kind == 2 { ui.FACE_MEDIUM } else { ui.FACE_REGULAR }),
+    })
+    v.button_styled(key, label, st, move msg)
+}
+
+priv fn small_btn(mut v: ui.View<Msg>, p: Pal, key: str, label: str, move msg: Msg) {
+    let st = v.style(ui.Style {
+        bg: .Some(ui.Color.clear()), hover_bg: .Some(p.surface2),
+        color: .Some(p.muted), hover_color: .Some(p.text),
+        radius: 7.0, pad: ui.Insets.xy(7.0, 4.0),
+        font: ui.Font.sized(12.5, ui.FACE_REGULAR),
+    })
+    v.button_styled(key, label, st, move msg)
+}
+
+priv fn tiny_btn(mut v: ui.View<Msg>, p: Pal, key: str, label: str, move msg: Msg) {
+    let st = v.style(ui.Style {
+        bg: .Some(ui.Color.clear()), hover_bg: .Some(p.surface2),
+        color: .Some(p.muted), hover_color: .Some(p.text),
+        radius: 6.0, pad: ui.Insets.xy(3.0, 4.0),
+        font: ui.Font.sized(12.0, ui.FACE_REGULAR),
+    })
+    v.button_styled(key, label, st, move msg)
+}
+
+priv fn check_btn(mut v: ui.View<Msg>, p: Pal, key: str, done: bool, c: ui.Color, move msg: Msg) {
+    let st = v.style(ui.Style {
+        bg: .Some(if done { c } else { ui.Color.clear() }),
+        hover_bg: .Some(ui.Color.over_srgb(p.surface, c, 0.25)),
+        border: .Some(if done { ui.Color.over_srgb(p.surface, c, 0.10) } else { p.border }), border_w: 1.0,
+        color: .Some(if done { p.bg } else { p.dim }),
+        radius: 11.0, pad: ui.Insets.all(0.0),
+        font: ui.Font.sized(11.0, ui.FACE_SEMIBOLD),
+        text_align: .Some(.Center),
+    })
+    v.button_box(key, if done { "✓" } else { "" }, .Fixed { pt: 22.0 }, .Fixed { pt: 22.0 }, st, move msg)
+}
+
+priv fn pill(mut v: ui.View<Msg>, p: Pal, key: str, g: Goal) {
+    let st = v.style(ui.Style {
+        radius: 999.0, border: .Some(p.border), border_w: 1.0,
+        pad: ui.Insets.xy(9.0, 3.0),
+    })
+    v.row(key, ui.Box { style: st, w: .Hug, align: .Center, gap: 6.0 }) { mut v =>
+        let dot = v.style(ui.Style { bg: .Some(goal_color(g.color)), radius: 3.5 })
+        v.rect("dot", ui.Box { style: dot, w: .Fixed { pt: 7.0 }, h: .Fixed { pt: 7.0 } })
+        v.text("name", short_title(g.name, 24), txt(mut v, p.muted, 11.5, ui.FACE_REGULAR))
+    }
+}
+
+priv fn bar(mut v: ui.View<Msg>, p: Pal, key: str, ratio: f32, w: f32, h: f32, c: ui.Color) {
+    v.stack(key, ui.Box { w: .Fixed { pt: w }, h: .Fixed { pt: h } }) { mut v =>
+        let tr = v.style(ui.Style { bg: .Some(p.track), radius: h / 2.0 })
+        v.rect("track", ui.Box { style: tr, w: .Fixed { pt: w }, h: .Fixed { pt: h } })
+        let fw = clamp01(ratio) * w
+        if fw > 1.0 {
+            let fl = v.style(ui.Style { bg: .Some(c), radius: h / 2.0 })
+            v.rect("fill", ui.Box { style: fl, w: .Fixed { pt: fw }, h: .Fixed { pt: h } })
+        }
+    }
+}
+
+priv fn field_st(mut v: ui.View<Msg>, p: Pal) -> ui.StyleId {
+    v.style(ui.Style {
+        bg: .Some(p.surface), border: .Some(p.border), border_w: 1.0,
+        radius: 10.0, pad: ui.Insets.xy(12.0, 0.0),
+        color: .Some(p.text), font: ui.Font.sized(13.5, ui.FACE_REGULAR),
+    })
+}
+
+priv fn card_st(mut v: ui.View<Msg>, p: Pal, highlight: bool) -> ui.StyleId {
+    v.style(ui.Style {
+        bg: .Some(p.surface), radius: 12.0, clip_children: true,
+        border: .Some(if highlight { ui.Color.over_srgb(p.surface, p.accent, 0.10) } else { p.border }),
+        border_w: 1.0,
+    })
+}
+
+priv fn task_card(s: Model, p: Pal, t: Task, mut v: ui.View<Msg>) {
+    let g = goal_at(s, t.goal_id)
+    let c = goal_color(g.color)
+    let running = s.running_id == t.id
+    let st = card_st(mut v, p, running)
+    v.col("task${t.id}", ui.Box { style: st }) { mut v =>
+        v.col("body", ui.Box { pad: ui.Insets.xy(16.0, 10.0), gap: 7.0 }) { mut v =>
+            v.row("title-row", ui.Box { align: .Center, gap: 8.0 }) { mut v =>
+                let tc = if t.done { p.dim } else { p.text }
+                v.text("title", t.title, txt(mut v, tc, 15.5, ui.FACE_MEDIUM))
+                v.space()
+                small_btn(mut v, p, "del", "×", Msg.DeleteTask(t.id))
+            }
+            v.row("meta", ui.Box { align: .Center, gap: 10.0 }) { mut v =>
+                check_btn(mut v, p, "check", t.done, c, Msg.ToggleDone(t.id))
+                pill(mut v, p, "pill", g)
+                if t.outcome_id != 0 {
+                    let om = v.style(ui.Style { bg: .Some(p.accent), radius: 3.0 })
+                    v.rect("omark", ui.Box { style: om, w: .Fixed { pt: 6.0 }, h: .Fixed { pt: 6.0 } })
+                }
+                if t.secs > 0 || running {
+                    let tc = if running { p.accent } else { p.muted }
+                    let tst = v.style(ui.Style {
+                        color: .Some(tc), font: ui.Font.sized(13.0, ui.FACE_TABULAR_MONO),
+                    })
+                    v.text_box("time", fmt_timer(t.secs), .Fixed { pt: 66.0 }, .Hug, tst)
+                }
+                if !t.done {
+                    small_btn(mut v, p, "play", if running { "❚❚ Pause" } else { "▶ Start" }, Msg.PlayPause(t.id))
+                    small_btn(mut v, p, "focus", "Focus", Msg.OpenFocus(t.id))
+                }
+                v.space()
+                if t.done {
+                    v.text("done-label", "Done", txt(mut v, p.dim, 11.5, ui.FACE_REGULAR))
+                }
+            }
+        }
+    }
+}
+
+priv fn timeline(s: Model, p: Pal, mut v: ui.View<Msg>) {
+    let st = v.style(ui.Style {
+        bg: .Some(p.surface), radius: 14.0, border: .Some(p.border), border_w: 1.0,
+        pad: ui.Insets.all(16.0), clip_children: true,
+    })
+    v.col("timeline", ui.Box { style: st, w: .Fill, h: .Fill, gap: 10.0 }) { mut v =>
+        section_label(mut v, p, "tl-label", "Day timeline")
+        v.col("hours", ui.Box { gap: 0.0 }) { mut v =>
+            for hour in 9..22u64 {
+                v.row("h${hour}", ui.Box { h: .Fixed { pt: 40.0 }, gap: 10.0 }) { mut v =>
+                    let lst = v.style(ui.Style {
+                        color: .Some(p.dim), font: ui.Font.sized(11.0, ui.FACE_TABULAR_MONO),
+                        text_align: .Some(.Right),
+                    })
+                    v.text_box("label", fmt_clock(hour * 60), .Fixed { pt: 40.0 }, .Hug, lst)
+                    v.stack("track", ui.Box { w: .Fill, h: .Fixed { pt: 40.0 } }) { mut v =>
+                        let line = v.style(ui.Style { bg: .Some(p.line) })
+                        v.rect("line", ui.Box { style: line, w: .Fill, h: .Fixed { pt: 1.0 } })
+                        for i in 0..s.tasks.len() {
+                            let t = s.tasks[i]
+                            if t.day == s.today_ix.to_i64() && t.start_min > 0 && t.start_min / 60 == hour {
+                                let g = goal_at(s, t.goal_id)
+                                let c = goal_color(g.color)
+                                let top = (t.start_min % 60).to_f32() * 40.0 / 60.0
+                                let bh = t.dur_min.to_f32() * 40.0 / 60.0
+                                let height = if bh < 27.0 { 27.0 } else { bh }
+                                let bst = v.style(ui.Style {
+                                    overlay: true, blocks_input: false,
+                                    bg: .Some(ui.Color.over_srgb(p.surface, c, if t.done { 0.12 } else if s.running_id == t.id { 0.34 } else { 0.20 })),
+                                    border: .Some(ui.Color.over_srgb(p.surface, if s.running_id == t.id { p.accent } else { c }, 0.10)), border_w: 1.0,
+                                    radius: 7.0, pad: ui.Insets { left: 10.0, top: 5.0, right: 8.0 },
+                                })
+                                let ost = v.style(ui.Style { overlay: true, blocks_input: false })
+                                v.col("block-wrap${t.id}", ui.Box {
+                                    style: ost, w: .Fill, pad: ui.Insets { top: top },
+                                }) { mut v =>
+                                    v.col("block", ui.Box {
+                                        style: bst, w: .Fill, h: .Fixed { pt: height },
+                                    }) { mut v =>
+                                        v.text("bt", short_title(t.title, 34), txt(mut v, if t.done { p.muted } else { p.text }, 12.0, ui.FACE_MEDIUM))
+                                        if t.dur_min >= 45 {
+                                            v.text("btime", "${fmt_clock(t.start_min)} to ${fmt_clock(t.start_min + t.dur_min)}", txt(mut v, p.muted, 10.5, ui.FACE_TABULAR_MONO))
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        if s.now_min / 60 == hour && s.now_min >= 540 && s.now_min < 1320 {
+                            let top = (s.now_min % 60).to_f32() * 40.0 / 60.0
+                            let nst = v.style(ui.Style { overlay: true, blocks_input: false })
+                            v.row("now", ui.Box { style: nst, w: .Fill, align: .Center, pad: ui.Insets { top: top } }) { mut v =>
+                                let dot = v.style(ui.Style { bg: .Some(p.accent), radius: 3.5 })
+                                v.rect("ndot", ui.Box { style: dot, w: .Fixed { pt: 7.0 }, h: .Fixed { pt: 7.0 } })
+                                let nl = v.style(ui.Style { bg: .Some(p.accent) })
+                                v.rect("nline", ui.Box { style: nl, w: .Fill, h: .Fixed { pt: 2.0 } })
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+priv fn view_today(s: Model, p: Pal, mut v: ui.View<Msg>) {
+    let today = today_secs(s)
+    let week = week_total_secs(s)
+    let goal_secs = s.week_goal_h * 3600
+    v.row("head", ui.Box { align: .Center, gap: 16.0 }) { mut v =>
+        v.text("date", s.date_label, txt(mut v, p.text, 33.0, ui.FACE_SEMIBOLD))
+        v.space()
+        v.col("stats", ui.Box { w: .Hug, gap: 5.0, align: .End }) { mut v =>
+            v.row("today-row", ui.Box { w: .Hug, align: .Baseline, gap: 7.0 }) { mut v =>
+                v.text("today-h", "${fmt_hours(today)} h", txt(mut v, p.text, 24.0, ui.FACE_SEMIBOLD))
+                v.text("today-l", "today", txt(mut v, p.muted, 13.0, ui.FACE_REGULAR))
+            }
+            bar(mut v, p, "week-bar", week.to_f32() / goal_secs.to_f32(), 220.0, 6.0, p.accent)
+            v.text("week-l", "${fmt_hours(week)} of ${s.week_goal_h} h this week", txt(mut v, p.dim, 11.5, ui.FACE_REGULAR))
+        }
+    }
+    if s.week_plan.outcomes.len() > 0 {
+        v.row("outcomes-line", ui.Box { align: .Center, gap: 18.0 }) { mut v =>
+            v.text("ol-label", "This week:", txt(mut v, p.dim, 12.5, ui.FACE_REGULAR))
+            for i in 0..s.week_plan.outcomes.len() {
+                let o = s.week_plan.outcomes[i]
+                let g = goal_at(s, o.goal_id)
+                v.row("ol${o.id}", ui.Box { w: .Hug, align: .Center, gap: 7.0 }) { mut v =>
+                    let dot = v.style(ui.Style { bg: .Some(goal_color(g.color)), radius: 3.5 })
+                    v.rect("oldot", ui.Box { style: dot, w: .Fixed { pt: 7.0 }, h: .Fixed { pt: 7.0 } })
+                    v.text("oltitle", short_title(o.title, 34), txt(mut v, if o.state == 1 { p.dim } else { p.muted }, 12.5, ui.FACE_MEDIUM))
+                }
+            }
+            v.space()
+            if !s.week_plan.planned {
+                btn(mut v, p, "plan-week", "Plan the week", 2, Msg.OpenRitual(1))
+            }
+            if s.today_ix >= 4 && !s.week_plan.reviewed {
+                btn(mut v, p, "review-week", "Review the week", 1, Msg.OpenRitual(2))
+            }
+        }
+    }
+    if leftover_count(s) > 0 {
+        let lst = v.style(ui.Style {
+            bg: .Some(p.surface), radius: 12.0, border: .Some(p.border), border_w: 1.0,
+            pad: ui.Insets.xy(16.0, 11.0),
+        })
+        v.col("leftovers", ui.Box { style: lst, gap: 8.0 }) { mut v =>
+            v.text("lo-label", "Left from earlier this week", txt(mut v, p.muted, 12.5, ui.FACE_MEDIUM))
+            for i in 0..s.tasks.len() {
+                let t = s.tasks[i]
+                if !t.done && t.day >= 0i64 && t.day < s.today_ix.to_i64() {
+                    v.row("lo${t.id}", ui.Box { align: .Center, gap: 10.0 }) { mut v =>
+                        v.text("lo-title", short_title(t.title, 52), txt(mut v, p.text, 13.5, ui.FACE_REGULAR))
+                        v.space()
+                        small_btn(mut v, p, "lo-today", "Today", Msg.LeftoverAction(t.id, 0))
+                        small_btn(mut v, p, "lo-week", "Week list", Msg.LeftoverAction(t.id, 1))
+                        small_btn(mut v, p, "lo-drop", "Drop", Msg.LeftoverAction(t.id, 2))
+                    }
+                }
+            }
+        }
+    }
+    v.row("body", ui.Box { h: .Fill, gap: 26.0 }) { mut v =>
+        v.col("left", ui.Box { w: .Fixed { pt: 660.0 }, h: .Fill, gap: 12.0 }) { mut v =>
+            v.row("input", ui.Box { align: .Center, gap: 8.0 }) { mut v =>
+                v.field("draft", "Add a task …", s.draft,
+                    ui.FieldSpec { w: .Fill, h: .Fixed { pt: 38.0 }, style: field_st(mut v, p) },
+                    |move text| Msg.SetDraft(move text))
+                btn(mut v, p, "top", if s.draft_top { "↑ Top" } else { "↓ Bottom" }, 1, Msg.ToggleTop)
+                btn(mut v, p, "add", "+ Add", 2, Msg.AddTask)
+            }
+            v.row("goal-chips", ui.Box { align: .Center, gap: 7.0 }) { mut v =>
+                v.text("for", "Goal:", txt(mut v, p.dim, 12.0, ui.FACE_REGULAR))
+                for i in 0..s.goals.len() {
+                    let g = s.goals[i]
+                    if !g.archived {
+                        let sel = s.draft_goal == g.id
+                        let cst = v.style(ui.Style {
+                            bg: .Some(if sel { p.surface2 } else { ui.Color.clear() }),
+                            hover_bg: .Some(p.surface2),
+                            border: .Some(if sel { ui.Color.over_srgb(p.surface, p.accent, 0.10) } else { p.border }),
+                            border_w: 1.0, radius: 999.0, pad: ui.Insets.xy(10.0, 4.0),
+                            color: .Some(if sel { p.text } else { p.muted }),
+                            font: ui.Font.sized(12.0, ui.FACE_REGULAR),
+                        })
+                        v.row("chip${g.id}", ui.Box { style: cst, w: .Hug, align: .Center, gap: 7.0 }) { mut v =>
+                            v.on_click(Msg.PickGoal(g.id))
+                            let cdot = v.style(ui.Style { bg: .Some(goal_color(g.color)), radius: 3.5 })
+                            v.rect("cdot", ui.Box { style: cdot, w: .Fixed { pt: 7.0 }, h: .Fixed { pt: 7.0 } })
+                            v.text("cname", short_title(g.name, 22), txt(mut v, if sel { p.text } else { p.muted }, 12.0, ui.FACE_REGULAR))
+                        }
+                    }
+                }
+            }
+            v.scroll("tasks", ui.Box { h: .Fill }) { mut v =>
+                v.col("task-list", ui.Box { gap: 10.0, pad: ui.Insets { right: 4.0, bottom: 8.0 } }) { mut v =>
+                    let shown: u64 = 0
+                    for i in 0..s.tasks.len() {
+                        let t = s.tasks[i]
+                        if t.day == s.today_ix.to_i64() && !t.done {
+                            task_card(s, p, t, mut v)
+                            shown += 1
+                        }
+                    }
+                    for i in 0..s.tasks.len() {
+                        let t = s.tasks[i]
+                        if t.day == s.today_ix.to_i64() && t.done {
+                            task_card(s, p, t, mut v)
+                            shown += 1
+                        }
+                    }
+                    if shown == 0 {
+                        v.text("empty", "Nothing for today yet.", txt(mut v, p.dim, 13.5, ui.FACE_REGULAR))
+                    }
+                }
+            }
+        }
+        timeline(s, p, mut v)
+    }
+}
+
+priv fn mini_card(s: Model, p: Pal, t: Task, mut v: ui.View<Msg>) {
+    let g = goal_at(s, t.goal_id)
+    let c = goal_color(g.color)
+    let st = card_st(mut v, p, s.running_id == t.id)
+    v.col("mini${t.id}", ui.Box { style: st }) { mut v =>
+        v.col("body", ui.Box { pad: ui.Insets.xy(8.0, 8.0), gap: 6.0 }) { mut v =>
+            v.row("title-row", ui.Box { align: .Center, gap: 7.0 }) { mut v =>
+                let dot = v.style(ui.Style { bg: .Some(c), radius: 3.0 })
+                v.rect("dot", ui.Box { style: dot, w: .Fixed { pt: 6.0 }, h: .Fixed { pt: 6.0 } })
+                v.text("title", short_title(t.title, 24), txt(mut v, if t.done { p.dim } else { p.text }, 12.5, ui.FACE_MEDIUM))
+                v.space()
+                if t.outcome_id != 0 {
+                    let om = v.style(ui.Style { bg: .Some(p.accent), radius: 3.0 })
+                    v.rect("omark", ui.Box { style: om, w: .Fixed { pt: 6.0 }, h: .Fixed { pt: 6.0 } })
+                }
+            }
+            v.row("meta", ui.Box { align: .Center, gap: 2.0 }) { mut v =>
+                check_btn(mut v, p, "check", t.done, c, Msg.ToggleDone(t.id))
+                tiny_btn(mut v, p, "est", fmt_min_short(t.estimate_min), Msg.CycleEstimate(t.id))
+                v.space()
+                if t.day > -1i64 { tiny_btn(mut v, p, "left", "‹", Msg.MoveTask(t.id, 0)) }
+                if t.day < 6i64 { tiny_btn(mut v, p, "right", "›", Msg.MoveTask(t.id, 1)) }
+                tiny_btn(mut v, p, "del", "×", Msg.DeleteTask(t.id))
+            }
+        }
+    }
+}
+
+priv fn week_header(s: Model, p: Pal, mut v: ui.View<Msg>) {
+    let planned = planned_min(s)
+    let cap = capacity_min(s)
+    let st = v.style(ui.Style {
+        bg: .Some(p.surface), radius: 14.0, border: .Some(p.border), border_w: 1.0,
+        pad: ui.Insets.xy(18.0, 13.0),
+    })
+    v.row("week-head", ui.Box { style: st, align: .Center, gap: 26.0 }) { mut v =>
+        v.col("outcomes", ui.Box { w: .Fixed { pt: 430.0 }, gap: 6.0 }) { mut v =>
+            if s.week_plan.outcomes.len() == 0 {
+                v.text("no-outcomes", "No outcomes yet. Plan the week to set three.", txt(mut v, p.dim, 12.5, ui.FACE_REGULAR))
+            }
+            for i in 0..s.week_plan.outcomes.len() {
+                let o = s.week_plan.outcomes[i]
+                let g = goal_at(s, o.goal_id)
+                v.row("outcome${o.id}", ui.Box { align: .Center, gap: 8.0 }) { mut v =>
+                    let dot = v.style(ui.Style { bg: .Some(goal_color(g.color)), radius: 3.5 })
+                    v.rect("odot", ui.Box { style: dot, w: .Fixed { pt: 7.0 }, h: .Fixed { pt: 7.0 } })
+                    v.text("otitle", short_title(o.title, 42), txt(mut v, if o.state == 1 { p.dim } else { p.text }, 13.0, ui.FACE_MEDIUM))
+                    if o.state == 1 {
+                        v.text("ostate", "done", txt(mut v, p.dim, 11.5, ui.FACE_REGULAR))
+                    }
+                }
+            }
+        }
+        if s.settings.budget_mode != 1 {
+        v.col("capacity", ui.Box { w: .Fixed { pt: 300.0 }, gap: 7.0 }) { mut v =>
+            v.row("cap-row", ui.Box { align: .Baseline, gap: 7.0 }) { mut v =>
+                v.text("cap-label", "Capacity", txt(mut v, p.muted, 12.5, ui.FACE_MEDIUM))
+                v.space()
+                v.text("cap-val", "${fmt_min(planned)} of ${fmt_min(cap)} planned", txt(mut v, p.text, 12.5, ui.FACE_MEDIUM))
+            }
+            bar(mut v, p, "cap-bar", planned.to_f32() / cap.to_f32(), 300.0, 7.0, p.accent)
+            v.text("cap-sub", if planned > cap { "${fmt_min(planned - cap)} over. Trim or move something." } else { "${fmt_min(cap - planned)} still open." }, txt(mut v, p.dim, 11.5, ui.FACE_REGULAR))
+        }
+        }
+        if s.settings.budget_mode != 2 {
+        v.col("budgets", ui.Box { gap: 6.0 }) { mut v =>
+            v.text("bud-label", "Budgets", txt(mut v, p.muted, 12.5, ui.FACE_MEDIUM))
+            v.row("bud-row", ui.Box { gap: 14.0 }) { mut v =>
+                for i in 0..s.goals.len() {
+                    let g = s.goals[i]
+                    if !g.archived {
+                        v.row("bud${g.id}", ui.Box { w: .Hug, align: .Center, gap: 5.0 }) { mut v =>
+                            let dot = v.style(ui.Style { bg: .Some(goal_color(g.color)), radius: 3.0 })
+                            v.rect("bdot", ui.Box { style: dot, w: .Fixed { pt: 6.0 }, h: .Fixed { pt: 6.0 } })
+                            v.text("bval", fmt_min(budget_min(s, g.id)), txt(mut v, p.text, 12.5, ui.FACE_MEDIUM))
+                            small_btn(mut v, p, "bminus", "−", Msg.BudgetStep(g.id, 0))
+                            small_btn(mut v, p, "bplus", "+", Msg.BudgetStep(g.id, 1))
+                        }
+                    }
+                }
+            }
+            v.text("bud-sub", "${fmt_min(budget_total_min(s))} budgeted in total", txt(mut v, p.dim, 11.5, ui.FACE_REGULAR))
+        }
+        }
+    }
+}
+
+priv fn week_list_col(s: Model, p: Pal, mut v: ui.View<Msg>) {
+    let cst = v.style(ui.Style {
+        bg: .Some(ui.Color.over_srgb(p.bg, p.accent, 0.05)),
+        radius: 13.0, border: .Some(p.border), border_w: 1.0,
+        pad: ui.Insets.all(10.0),
+    })
+    v.col("week-list", ui.Box { style: cst, w: .Fixed { pt: 204.0 }, h: .Fill, gap: 8.0 }) { mut v =>
+        v.row("wl-head", ui.Box { align: .Baseline, gap: 6.0 }) { mut v =>
+            v.text("wl-name", "This week", txt(mut v, p.text, 15.0, ui.FACE_SEMIBOLD))
+            v.space()
+            v.text("wl-sum", fmt_min(planned_min(s)), txt(mut v, p.dim, 11.5, ui.FACE_REGULAR))
+        }
+        let line = v.style(ui.Style { bg: .Some(p.line) })
+        v.rect("wl-line", ui.Box { style: line, w: .Fill, h: .Fixed { pt: 1.0 } })
+        v.row("wl-add", ui.Box { align: .Center, gap: 5.0 }) { mut v =>
+            v.field("week-draft", "Add to the week …", s.week_draft,
+                ui.FieldSpec { w: .Fill, h: .Fixed { pt: 32.0 }, style: field_st(mut v, p) },
+                |move text| Msg.SetWeekDraft(move text))
+            btn(mut v, p, "wl-plus", "+", 1, Msg.AddWeekTask)
+        }
+        v.row("wl-est", ui.Box { align: .Center, gap: 5.0 }) { mut v =>
+            for mins in [15u64, 30u64, 60u64, 90u64, 120u64] {
+                let sel = s.week_estimate == mins
+                let est_st = v.style(ui.Style {
+                    bg: .Some(if sel { p.surface2 } else { ui.Color.clear() }),
+                    hover_bg: .Some(p.surface2),
+                    border: .Some(if sel { ui.Color.over_srgb(p.surface, p.accent, 0.10) } else { p.border }),
+                    border_w: 1.0, radius: 999.0, pad: ui.Insets.all(0.0), text_align: .Some(.Center),
+                    color: .Some(if sel { p.text } else { p.muted }),
+                    font: ui.Font.sized(11.0, ui.FACE_REGULAR),
+                })
+                v.button_box("est${mins}", "${mins}m", .Fixed { pt: 34.0 }, .Fixed { pt: 24.0 }, est_st, Msg.PickEstimate(mins))
+            }
+        }
+        v.scroll("wl-scroll", ui.Box { h: .Fill }) { mut v =>
+            v.col("wl-tasks", ui.Box { gap: 8.0 }) { mut v =>
+                let shown: u64 = 0
+                for i in 0..s.tasks.len() {
+                    let t = s.tasks[i]
+                    if t.day == -1i64 && !t.done { mini_card(s, p, t, mut v); shown += 1 }
+                }
+                if shown == 0 {
+                    v.text("wl-empty", "Nothing held for the week.", txt(mut v, p.dim, 12.0, ui.FACE_REGULAR))
+                }
+                let someday: u64 = 0
+                for i in 0..s.tasks.len() {
+                    if s.tasks[i].day == -2i64 && !s.tasks[i].done { someday += 1 }
+                }
+                if someday > 0 {
+                    v.text("wl-someday-label", "Someday", txt(mut v, p.dim, 12.0, ui.FACE_MEDIUM))
+                    for i in 0..s.tasks.len() {
+                        let t = s.tasks[i]
+                        if t.day == -2i64 && !t.done { mini_card(s, p, t, mut v) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+
+priv fn view_plan(s: Model, p: Pal, mut v: ui.View<Msg>) {
+    let names: [str; 7] = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+    v.row("head", ui.Box { align: .Center, gap: 14.0 }) { mut v =>
+        v.text("title", "Plan the week", txt(mut v, p.text, 30.0, ui.FACE_SEMIBOLD))
+        v.space()
+        v.text("week", s.week_label, txt(mut v, p.muted, 14.0, ui.FACE_REGULAR))
+        btn(mut v, p, "ritual", "Weekly ritual", 2, Msg.OpenRitual(1))
+        btn(mut v, p, "today", "Today", 1, Msg.Nav(0))
+    }
+    week_header(s, p, mut v)
+    hint_bar(s, p, "week-list", "The week list holds tasks committed to this week, before they get a day. Someday sits below it.", mut v)
+    v.row("cols", ui.Box { h: .Fill, gap: 10.0 }) { mut v =>
+        week_list_col(s, p, mut v)
+        for day in 0..7u64 {
+            let is_today = day == s.today_ix
+            let past = day < s.today_ix
+            let cst = v.style(ui.Style {
+                bg: .Some(if is_today { p.surface } else { ui.Color.clear() }),
+                radius: 13.0, border: .Some(p.border),
+                border_w: 1.0, pad: ui.Insets.all(9.0),
+                opacity: if past { 0.55 } else { 1.0 },
+            })
+            v.col("day${day}", ui.Box { style: cst, w: .Fill, h: .Fill, gap: 8.0 }) { mut v =>
+                v.row("dhead", ui.Box { align: .Baseline, gap: 6.0 }) { mut v =>
+                    v.text("dname", names[day], txt(mut v, if is_today { p.text } else { p.muted }, 15.0, ui.FACE_SEMIBOLD))
+                    v.text("dnum", "${s.day_nums[day]}", txt(mut v, if is_today { p.accent } else { p.dim }, 14.0, ui.FACE_MEDIUM))
+                    v.space()
+                }
+                let line = v.style(ui.Style { bg: .Some(if is_today { ui.Color.over_srgb(p.surface, p.accent, 0.10) } else { p.line }) })
+                v.rect("dline", ui.Box { style: line, w: .Fill, h: .Fixed { pt: if is_today { 2.0 } else { 1.0 } } })
+                if !past {
+                    v.row("add-row", ui.Box { align: .Center, gap: 5.0 }) { mut v =>
+                        v.field("plan-draft", "Task …", s.plan_drafts[day],
+                            ui.FieldSpec { w: .Fill, h: .Fixed { pt: 32.0 }, style: field_st(mut v, p) },
+                            |move text| Msg.SetPlanDraft(day, move text))
+                        btn(mut v, p, "add", "+", 1, Msg.AddPlan(day))
+                    }
+                }
+                v.scroll("day-scroll", ui.Box { h: .Fill }) { mut v =>
+                    v.col("day-tasks", ui.Box { gap: 8.0 }) { mut v =>
+                        for i in 0..s.tasks.len() {
+                            let t = s.tasks[i]
+                            if t.day == day.to_i64() && !t.done { mini_card(s, p, t, mut v) }
+                        }
+                        for i in 0..s.tasks.len() {
+                            let t = s.tasks[i]
+                            if t.day == day.to_i64() && t.done { mini_card(s, p, t, mut v) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+priv fn view_focus(s: Model, p: Pal, mut v: ui.View<Msg>) {
+    let t = task_at(s, s.focus_id)
+    let g = goal_at(s, t.goal_id)
+    let running = s.running_id == t.id && t.id != 0
+    v.row("ftop", ui.Box { align: .Center, gap: 8.0 }) { mut v =>
+        v.space()
+        btn(mut v, p, "back", "← Back", 0, Msg.Back)
+    }
+    v.col("fcenter", ui.Box { h: .Fill, align: .Center, justify: .Center, gap: 20.0 }) { mut v =>
+        pill(mut v, p, "fpill", g)
+        v.text("ftitle", t.title, txt(mut v, p.text, 30.0, ui.FACE_MEDIUM))
+        v.text("ftimer", fmt_timer(t.secs), txt(mut v, p.text, 118.0, ui.FACE_SEMIBOLD))
+        v.text("fstatus", if running { "Running" } else { "Paused" }, txt(mut v, p.muted, 13.0, ui.FACE_REGULAR))
+        v.row("factions", ui.Box { w: .Hug, gap: 12.0 }) { mut v =>
+            btn(mut v, p, "pause", if running { "❚❚  Pause" } else { "▶  Resume" }, 1, Msg.PlayPause(t.id))
+            btn(mut v, p, "complete", "✓  Complete", 2, Msg.FocusComplete)
+        }
+    }
+}
+
+priv fn view_goals(s: Model, p: Pal, mut v: ui.View<Msg>) {
+    v.text("title", "Your goals", txt(mut v, p.text, 30.0, ui.FACE_SEMIBOLD))
+    v.scroll("goals-scroll", ui.Box { h: .Fill }) { mut v =>
+        v.col("goals-body", ui.Box { gap: 16.0, pad: ui.Insets { bottom: 10.0 } }) { mut v =>
+            for r in 0..3u64 {
+                v.row("grow${r}", ui.Box { gap: 16.0 }) { mut v =>
+                    for cix in 0..2u64 {
+                        let idx = r * 2 + cix
+                        if idx < s.goals.len() {
+                            let g = s.goals[idx]
+                            let secs = goal_week_secs(s, g.id)
+                            let open: u64 = 0
+                            let done: u64 = 0
+                            for i in 0..s.tasks.len() {
+                                if s.tasks[i].goal_id == g.id {
+                                    if s.tasks[i].done { done += 1 } else { open += 1 }
+                                }
+                            }
+                            let gst = v.style(ui.Style {
+                                bg: .Some(p.surface), radius: 14.0, border: .Some(p.border), border_w: 1.0,
+                                pad: ui.Insets.all(18.0), opacity: if g.archived { 0.55 } else { 1.0 },
+                            })
+                            v.col("goal${g.id}", ui.Box { style: gst, w: .Fill, gap: 12.0 }) { mut v =>
+                                v.row("ghead", ui.Box { align: .Center, gap: 10.0 }) { mut v =>
+                                    let dot = v.style(ui.Style { bg: .Some(goal_color(g.color)), radius: 5.0 })
+                                    v.rect("gdot", ui.Box { style: dot, w: .Fixed { pt: 10.0 }, h: .Fixed { pt: 10.0 } })
+                                    v.text("gname", g.name, txt(mut v, p.text, 17.0, ui.FACE_SEMIBOLD))
+                                    v.space()
+                                    small_btn(mut v, p, "arch", if g.archived { "Restore" } else { "Archive" }, Msg.ArchiveGoal(g.id))
+                                }
+                                v.row("ghours", ui.Box { align: .Baseline, gap: 8.0 }) { mut v =>
+                                    v.text("gnum", "${fmt_hours(secs)} h", txt(mut v, p.text, 28.0, ui.FACE_SEMIBOLD))
+                                    v.text("glabel", "this week", txt(mut v, p.muted, 12.5, ui.FACE_REGULAR))
+                                    if g.archived {
+                                        v.text("gtag", "archived", txt(mut v, p.dim, 12.0, ui.FACE_REGULAR))
+                                    }
+                                }
+                                bar(mut v, p, "gbar", secs.to_f32() / (s.week_goal_h * 3600).to_f32(), 520.0, 7.0, goal_color(g.color))
+                                v.text("gmeta", "${open} open · ${done} done · budget ${fmt_min(budget_min(s, g.id))}", txt(mut v, p.dim, 12.0, ui.FACE_REGULAR))
+                            }
+                        } else {
+                            v.spacer("gempty${r}-${cix}", .Fill, .Hug)
+                        }
+                    }
+                }
+            }
+            let nst = v.style(ui.Style {
+                bg: .Some(p.surface), radius: 14.0, border: .Some(p.border), border_w: 1.0,
+                pad: ui.Insets.all(20.0),
+            })
+            v.col("new-goal", ui.Box { style: nst, gap: 13.0 }) { mut v =>
+                section_label(mut v, p, "ng-label", "New goal")
+                v.row("ng-row", ui.Box { align: .Center, gap: 10.0 }) { mut v =>
+                    v.field("goal-draft", "For example: Publish a book", s.goal_draft,
+                        ui.FieldSpec { w: .Fill, h: .Fixed { pt: 40.0 }, style: field_st(mut v, p) },
+                        |move text| Msg.SetGoalDraft(move text))
+                    for ci in 0..6u64 {
+                        let sel = s.goal_color == ci
+                        let sw = v.style(ui.Style {
+                            bg: .Some(goal_color(ci)), radius: 13.0,
+                            border: .Some(if sel { ui.Color.over_srgb(p.surface, p.text, 0.10) } else { ui.Color.clear() }), border_w: 1.0,
+                            pad: ui.Insets.all(0.0), color: .Some(p.bg),
+                            font: ui.Font.sized(12.0, ui.FACE_SEMIBOLD), text_align: .Some(.Center),
+                        })
+                        v.button_box("sw${ci}", if sel { "✓" } else { "" }, .Fixed { pt: 26.0 }, .Fixed { pt: 26.0 }, sw, Msg.PickColor(ci))
+                    }
+                    btn(mut v, p, "add-goal", "+ Add goal", 2, Msg.AddGoal)
+                }
+            }
+        }
+    }
+}
+
+priv fn kpi(mut v: ui.View<Msg>, p: Pal, key: str, label: str, value: str, sub: str, accent_value: bool) {
+    let st = v.style(ui.Style {
+        bg: .Some(p.surface), radius: 14.0, border: .Some(p.border), border_w: 1.0,
+        pad: ui.Insets.all(20.0),
+    })
+    v.col(key, ui.Box { style: st, w: .Fill, gap: 10.0 }) { mut v =>
+        section_label(mut v, p, "klabel", label)
+        v.text("kvalue", value, txt(mut v, if accent_value { p.accent } else { p.text }, 36.0, ui.FACE_SEMIBOLD))
+        v.text("ksub", sub, txt(mut v, p.dim, 12.5, ui.FACE_REGULAR))
+    }
+}
+
+priv fn view_review(s: Model, p: Pal, mut v: ui.View<Msg>) {
+    let names: [str; 7] = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+    let week = week_total_secs(s)
+    let goal_secs = s.week_goal_h * 3600
+    let pct = if goal_secs > 0 { week * 100 / goal_secs } else { 0 }
+    let avg = week / (s.today_ix + 1)
+    let share = if week + s.other_secs > 0 { week * 100 / (week + s.other_secs) } else { 0 }
+    let max_day: u64 = 1
+    for d in 0..7u64 {
+        if day_secs(s, d) > max_day { max_day = day_secs(s, d) }
+    }
+    v.row("head", ui.Box { align: .Center, gap: 14.0 }) { mut v =>
+        v.col("htitle", ui.Box { w: .Hug, gap: 6.0 }) { mut v =>
+            v.text("title", "Weekly review", txt(mut v, p.text, 30.0, ui.FACE_SEMIBOLD))
+        }
+        v.space()
+        v.text("week", s.week_label, txt(mut v, p.muted, 14.0, ui.FACE_REGULAR))
+        btn(mut v, p, "review-ritual", "Review the week", 2, Msg.OpenRitual(2))
+    }
+    v.row("kpis", ui.Box { gap: 16.0 }) { mut v =>
+        kpi(mut v, p, "kpi1", "Focus hours", "${fmt_hours(week)} / ${s.week_goal_h} h", "${pct}% of weekly goal", true)
+        kpi(mut v, p, "kpi2", "Daily average", "${fmt_hours(avg)} h", "per day this week", false)
+        kpi(mut v, p, "kpi3", "Focus share", "${share} %", "of tracked time", false)
+    }
+    v.row("charts", ui.Box { h: .Fill, gap: 16.0 }) { mut v =>
+        let cst = v.style(ui.Style {
+            bg: .Some(p.surface), radius: 14.0, border: .Some(p.border), border_w: 1.0,
+            pad: ui.Insets.all(20.0),
+        })
+        v.col("day-chart", ui.Box { style: cst, w: .Fill, h: .Fill, gap: 16.0 }) { mut v =>
+            section_label(mut v, p, "dc-label", "Focus hours per day")
+            v.row("bars", ui.Box { h: .Fill, align: .End, gap: 18.0, justify: .SpaceEvenly }) { mut v =>
+                for d in 0..7u64 {
+                    let secs = day_secs(s, d)
+                    let bh = 210.0 * secs.to_f32() / max_day.to_f32()
+                    let height = if secs == 0 { 4.0 } else if bh < 14.0 { 14.0 } else { bh }
+                    v.col("bar${d}", ui.Box { w: .Hug, align: .Center, gap: 9.0 }) { mut v =>
+                        v.text("bval", if secs == 0 { "0" } else { fmt_hours(secs) }, txt(mut v, if d == s.today_ix { p.accent } else { p.muted }, 12.0, ui.FACE_MEDIUM))
+                        let bst = v.style(ui.Style {
+                            bg: .Some(if d == s.today_ix { p.accent } else { ui.Color.over_srgb(p.surface, p.text, 0.13) }),
+                            radius: 6.0,
+                        })
+                        v.rect("brect", ui.Box { style: bst, w: .Fixed { pt: 46.0 }, h: .Fixed { pt: height } })
+                        v.text("bname", names[d], txt(mut v, if d == s.today_ix { p.accent } else { p.dim }, 12.0, ui.FACE_MEDIUM))
+                    }
+                }
+            }
+        }
+        v.col("right", ui.Box { w: .Fixed { pt: 500.0 }, h: .Fill, gap: 16.0 }) { mut v =>
+            let gst = v.style(ui.Style {
+                bg: .Some(p.surface), radius: 14.0, border: .Some(p.border), border_w: 1.0,
+                pad: ui.Insets.all(20.0),
+            })
+            v.col("goal-chart", ui.Box { style: gst, gap: 14.0 }) { mut v =>
+                section_label(mut v, p, "gc-label", "Hours per goal")
+                let used: Vec<bool> = []
+                for _i in 0..s.goals.len() { used.push(false) }
+                for _rank in 0..s.goals.len() {
+                    let best: u64 = 0
+                    let best_secs: u64 = 0
+                    let found = false
+                    for i in 0..s.goals.len() {
+                        if !used[i] && !s.goals[i].archived {
+                            let secs_i = goal_week_secs(s, s.goals[i].id)
+                            if !found || secs_i > best_secs {
+                                best = i
+                                best_secs = secs_i
+                                found = true
+                            }
+                        }
+                    }
+                    if found {
+                        used[best] = true
+                        let g = s.goals[best]
+                        let secs = best_secs
+                        v.row("grow${g.id}", ui.Box { align: .Center, gap: 10.0 }) { mut v =>
+                            let dot = v.style(ui.Style { bg: .Some(goal_color(g.color)), radius: 3.5 })
+                            v.rect("gdot", ui.Box { style: dot, w: .Fixed { pt: 7.0 }, h: .Fixed { pt: 7.0 } })
+                            v.text_box("gname", short_title(g.name, 26), .Fixed { pt: 176.0 }, .Hug, txt(mut v, p.muted, 12.5, ui.FACE_REGULAR))
+                            bar(mut v, p, "gbar", secs.to_f32() / week.to_f32(), 168.0, 7.0, goal_color(g.color))
+                            let vst = v.style(ui.Style {
+                                color: .Some(p.text), font: ui.Font.sized(12.5, ui.FACE_MEDIUM),
+                                text_align: .Some(.Right),
+                            })
+                            v.text_box("gval", "${fmt_hours(secs)} h", .Fixed { pt: 62.0 }, .Hug, vst)
+                        }
+                    }
+                }
+            }
+            let pst = v.style(ui.Style {
+                bg: .Some(p.surface), radius: 14.0, border: .Some(p.border), border_w: 1.0,
+                pad: ui.Insets.all(20.0),
+            })
+            v.col("planned-card", ui.Box { style: pst, gap: 11.0 }) { mut v =>
+                section_label(mut v, p, "pc-label", "Planned against tracked")
+                for i in 0..s.goals.len() {
+                    let g = s.goals[i]
+                    if !g.archived {
+                        let bud = budget_min(s, g.id)
+                        let tracked = goal_week_secs(s, g.id) / 60
+                        v.row("pc${g.id}", ui.Box { align: .Center, gap: 10.0 }) { mut v =>
+                            let dot = v.style(ui.Style { bg: .Some(goal_color(g.color)), radius: 3.5 })
+                            v.rect("pcdot", ui.Box { style: dot, w: .Fixed { pt: 7.0 }, h: .Fixed { pt: 7.0 } })
+                            v.text_box("pcname", short_title(g.name, 24), .Fixed { pt: 150.0 }, .Hug, txt(mut v, p.muted, 12.5, ui.FACE_REGULAR))
+                            v.text("pcval", "${fmt_min(tracked)} of ${fmt_min(bud)}", txt(mut v, p.text, 12.5, ui.FACE_MEDIUM))
+                        }
+                    }
+                }
+                v.text("pc-cap", "Planned ${fmt_min(planned_min(s))}, tracked ${fmt_hours(week)} h of ${s.week_goal_h} h.", txt(mut v, p.dim, 12.0, ui.FACE_REGULAR))
+                for i in 0..s.week_plan.outcomes.len() {
+                    let o = s.week_plan.outcomes[i]
+                    v.row("pco${o.id}", ui.Box { align: .Center, gap: 8.0 }) { mut v =>
+                        v.text("pcotitle", short_title(o.title, 40), txt(mut v, p.muted, 12.5, ui.FACE_REGULAR))
+                        v.space()
+                        v.text("pcostate", match o.state {
+                            1 => "done"
+                            2 => "moved"
+                            3 => "dropped"
+                            _ => "open"
+                        }, txt(mut v, p.dim, 12.0, ui.FACE_REGULAR))
+                    }
+                }
+                v.row("goal-step", ui.Box { align: .Center, gap: 10.0 }) { mut v =>
+                    v.text("gs-label", "Weekly goal:", txt(mut v, p.muted, 13.0, ui.FACE_REGULAR))
+                    btn(mut v, p, "gs-minus", "−", 1, Msg.WeekGoalStep(0))
+                    v.text("gs-val", "${s.week_goal_h} h", txt(mut v, p.text, 14.0, ui.FACE_SEMIBOLD))
+                    btn(mut v, p, "gs-plus", "+", 1, Msg.WeekGoalStep(1))
+                    v.space()
+                    v.text("gs-share", "Focus share ${share} %", txt(mut v, p.dim, 12.0, ui.FACE_REGULAR))
+                }
+            }
+        }
+    }
+}
+
+priv fn cal_chip(s: Model, p: Pal, t: Task, mut v: ui.View<Msg>) {
+    let g = goal_at(s, t.goal_id)
+    let c = goal_color(g.color)
+    let st = v.style(ui.Style {
+        bg: .Some(ui.Color.over_srgb(p.surface, c, if t.done { 0.08 } else { 0.16 })),
+        radius: 6.0, pad: ui.Insets.xy(7.0, 3.0),
+        opacity: if t.done { 0.55 } else { 1.0 },
+    })
+    v.row("chip${t.id}", ui.Box { style: st, align: .Center, gap: 6.0 }) { mut v =>
+        let dot = v.style(ui.Style { bg: .Some(c), radius: 2.5 })
+        v.rect("cdot", ui.Box { style: dot, w: .Fixed { pt: 5.0 }, h: .Fixed { pt: 5.0 } })
+        v.text("ctitle", short_title(t.title, 18), txt(mut v, if t.done { p.muted } else { p.text }, 11.0, ui.FACE_REGULAR))
+        if t.outcome_id != 0 {
+            let om = v.style(ui.Style { bg: .Some(p.accent), radius: 2.5 })
+            v.rect("comark", ui.Box { style: om, w: .Fixed { pt: 5.0 }, h: .Fixed { pt: 5.0 } })
+        }
+    }
+}
+
+priv fn view_calendar(s: Model, p: Pal, mut v: ui.View<Msg>) {
+    let names: [str; 7] = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+    let (year, month) = cal_year_month(s)
+    let first_wd = weekday_of(year, month, 1)
+    let dim = days_in_month(year, month)
+    let prev_month = if month == 1 { 12 } else { month - 1 }
+    let prev_year = if month == 1 { year - 1 } else { year }
+    let prev_dim = days_in_month(prev_year, prev_month)
+    let today_serial = days_from_civil(s.cur_year, s.cur_month, s.today_day)
+    v.row("head", ui.Box { align: .Center, gap: 14.0 }) { mut v =>
+        v.text("title", "${month_name_de(month)} ${year}", txt(mut v, p.text, 30.0, ui.FACE_SEMIBOLD))
+        v.space()
+        if s.cal_offset != 0 {
+            btn(mut v, p, "cal-today", "Today", 1, Msg.CalStep(2))
+        }
+        btn(mut v, p, "cal-prev", "‹", 1, Msg.CalStep(0))
+        btn(mut v, p, "cal-next", "›", 1, Msg.CalStep(1))
+    }
+    v.row("weekdays", ui.Box { gap: 10.0 }) { mut v =>
+        for d in 0..7u64 {
+            v.col("wd${d}", ui.Box { w: .Fill, align: .Center }) { mut v =>
+                let wst = v.style(ui.Style {
+                    color: .Some(if d == s.today_ix && s.cal_offset == 0 { p.accent } else { p.dim }),
+                    font: ui.Font.sized(12.5, ui.FACE_MEDIUM), text_align: .Some(.Center),
+                })
+                v.text_box("wdname", names[d], .Fixed { pt: 64.0 }, .Hug, wst)
+            }
+        }
+    }
+    v.col("grid", ui.Box { h: .Fill, gap: 10.0 }) { mut v =>
+        for row in 0..6u64 {
+            v.row("week${row}", ui.Box { h: .Fill, gap: 10.0 }) { mut v =>
+                for col in 0..7u64 {
+                    let cell = row * 7 + col
+                    let in_month = cell >= first_wd && cell < first_wd + dim
+                    let day_num = if cell < first_wd {
+                        prev_dim - first_wd + cell + 1
+                    } else if in_month {
+                        cell - first_wd + 1
+                    } else {
+                        cell - first_wd - dim + 1
+                    }
+                    let cell_year = if cell < first_wd { prev_year } else if in_month { year } else if month == 12 { year + 1 } else { year }
+                    let cell_month = if cell < first_wd { prev_month } else if in_month { month } else if month == 12 { 1 } else { month + 1 }
+                    let serial = days_from_civil(cell_year, cell_month, day_num)
+                    let diff = serial - today_serial
+                    let is_today = diff == 0
+                    let week_day = s.today_ix.to_i64() + diff
+                    let in_week = week_day >= 0 && week_day <= 6
+                    let cst = v.style(ui.Style {
+                        bg: .Some(if is_today { ui.Color.over_srgb(p.bg, p.accent, 0.10) } else if in_month { p.surface } else { ui.Color.clear() }),
+                        radius: 12.0,
+                        border: .Some(if is_today { ui.Color.over_srgb(p.surface, p.accent, 0.10) } else { ui.Color.clear() }),
+                        border_w: 1.0, pad: ui.Insets.all(9.0), clip_children: true,
+                        opacity: if in_month { 1.0 } else { 0.45 },
+                    })
+                    v.col("cell${cell}", ui.Box { style: cst, w: .Fill, h: .Fill, gap: 6.0 }) { mut v =>
+                        if in_week {
+                            v.on_click(Msg.CalDay(week_day.to_u64()))
+                        }
+                        v.row("chead", ui.Box { align: .Center, gap: 6.0 }) { mut v =>
+                            v.text("cnum", "${day_num}", txt(mut v, if is_today { p.accent } else if in_month { p.text } else { p.dim }, 14.0, ui.FACE_SEMIBOLD))
+                            if is_today {
+                                v.text("ctoday", "today", txt(mut v, p.accent, 11.5, ui.FACE_REGULAR))
+                            }
+                            v.space()
+                            if in_week {
+                                let total_h: u64 = 0
+                                for i in 0..s.tasks.len() {
+                                    if s.tasks[i].day == week_day { total_h += 1 }
+                                }
+                                if total_h > 2 {
+                                    v.text("cmore", "+${total_h - 2}", txt(mut v, p.dim, 11.0, ui.FACE_REGULAR))
+                                }
+                            }
+                        }
+                        if in_week {
+                            let shown: u64 = 0
+                            let total: u64 = 0
+                            for i in 0..s.tasks.len() {
+                                if s.tasks[i].day == week_day { total += 1 }
+                            }
+                            for i in 0..s.tasks.len() {
+                                let t = s.tasks[i]
+                                if t.day == week_day && !t.done && shown < 2 {
+                                    cal_chip(s, p, t, mut v)
+                                    shown += 1
+                                }
+                            }
+                            for i in 0..s.tasks.len() {
+                                let t = s.tasks[i]
+                                if t.day == week_day && t.done && shown < 2 {
+                                    cal_chip(s, p, t, mut v)
+                                    shown += 1
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+priv fn carry_row(s: Model, p: Pal, t: Task, mut v: ui.View<Msg>) {
+    v.row("carry${t.id}", ui.Box { align: .Center, gap: 10.0 }) { mut v =>
+        let g = goal_at(s, t.goal_id)
+        let dot = v.style(ui.Style { bg: .Some(goal_color(g.color)), radius: 3.5 })
+        v.rect("cdot", ui.Box { style: dot, w: .Fixed { pt: 7.0 }, h: .Fixed { pt: 7.0 } })
+        v.text("ctitle", short_title(t.title, 44), txt(mut v, p.text, 13.5, ui.FACE_REGULAR))
+        if t.estimate_min > 0 {
+            v.text("cest", fmt_min(t.estimate_min), txt(mut v, p.dim, 12.0, ui.FACE_REGULAR))
+        }
+        v.space()
+        small_btn(mut v, p, "c-carry", "Carry", Msg.CarryTask(t.id, 0))
+        small_btn(mut v, p, "c-someday", "Someday", Msg.CarryTask(t.id, 1))
+        small_btn(mut v, p, "c-drop", "Drop", Msg.CarryTask(t.id, 2))
+    }
+}
+
+priv fn ritual_sheet(s: Model, p: Pal, mut v: ui.View<Msg>) {
+    let monday = s.ritual == 1
+    let total_steps: u64 = if monday { 6 } else { 4 }
+    let titles_mon: [str; 6] = ["Look back", "Carry over", "Outcomes", "Budgets", "Week list", "Place the big rocks"]
+    let titles_fri: [str; 4] = ["Outcomes", "Actuals", "Clear the decks", "Next week"]
+    let title = if monday { titles_mon[s.ritual_step] } else { titles_fri[s.ritual_step] }
+    let bst = v.style(ui.Style {
+        overlay: true, bg: .Some(ui.Color.from_rgb(0x000000u32, 0.62)),
+        pad: ui.Insets.all(36.0),
+    })
+    v.col("ritual-backdrop", ui.Box { style: bst, w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v =>
+        let pst = v.style(ui.Style {
+            bg: .Some(p.surface), radius: 18.0, border: .Some(p.border), border_w: 1.0,
+            pad: ui.Insets.all(30.0), shadow_blur: 28.0, shadow_dy: 10.0, shadow_alpha: 0.45,
+        })
+        v.col("ritual-panel", ui.Box { style: pst, w: .Fixed { pt: 680.0 }, gap: 18.0 }) { mut v =>
+            v.row("rhead", ui.Box { align: .Center, gap: 10.0 }) { mut v =>
+                v.text("rtitle", title, txt(mut v, p.text, 26.0, ui.FACE_SEMIBOLD))
+                v.space()
+                for i in 0..total_steps {
+                    let dot = v.style(ui.Style {
+                        bg: .Some(if i == s.ritual_step { p.accent } else { p.track }), radius: 3.5,
+                    })
+                    v.rect("rdot${i}", ui.Box { style: dot, w: .Fixed { pt: 7.0 }, h: .Fixed { pt: 7.0 } })
+                }
+                small_btn(mut v, p, "r-close", "Close ✕", Msg.CloseRitual)
+            }
+            if monday {
+                match s.ritual_step {
+                    0 => {
+                        if s.week_records.len() == 0 {
+                            v.text("rb-empty", "No reviewed week yet. This week sets the baseline.", txt(mut v, p.muted, 14.0, ui.FACE_REGULAR))
+                        } else {
+                            let r = s.week_records[s.week_records.len() - 1]
+                            v.text("rb-last", "Last week: planned ${fmt_min(r.planned_min)}, tracked ${fmt_min(r.tracked_min)}, ${r.outcomes_done} of ${r.outcomes_total} outcomes done.", txt(mut v, p.muted, 14.0, ui.FACE_REGULAR))
+                        }
+                        for i in 0..s.week_plan.outcomes.len() {
+                            let o = s.week_plan.outcomes[i]
+                            v.row("rb${o.id}", ui.Box { align: .Center, gap: 8.0 }) { mut v =>
+                                v.text("rbtitle", short_title(o.title, 44), txt(mut v, p.text, 14.0, ui.FACE_REGULAR))
+                                v.space()
+                                v.text("rbstate", match o.state {
+                                    1 => "done"
+                                    2 => "moved"
+                                    3 => "dropped"
+                                    _ => "open"
+                                }, txt(mut v, p.dim, 12.5, ui.FACE_REGULAR))
+                            }
+                        }
+                    }
+                    1 => {
+                        v.text("rc-sub", "Decide for each open task. Nothing rolls over on its own.", txt(mut v, p.muted, 13.5, ui.FACE_REGULAR))
+                        let shown: u64 = 0
+                        for i in 0..s.tasks.len() {
+                            let t = s.tasks[i]
+                            if !t.done && t.day >= -1i64 && shown < 7 {
+                                carry_row(s, p, t, mut v)
+                                shown += 1
+                            }
+                        }
+                        if shown == 0 {
+                            v.text("rc-empty", "Nothing open. Clean start.", txt(mut v, p.dim, 13.5, ui.FACE_REGULAR))
+                        }
+                    }
+                    2 => {
+                        v.text("ro-sub", "What would make this week a win?", txt(mut v, p.muted, 13.5, ui.FACE_REGULAR))
+                        for slot in 0..outcome_limit(s) {
+                            v.row("ro${slot}", ui.Box { align: .Center, gap: 10.0 }) { mut v =>
+                                v.field("outcome-draft", "Outcome ${slot + 1}", s.outcome_drafts[slot],
+                                    ui.FieldSpec { w: .Fill, h: .Fixed { pt: 40.0 }, style: field_st(mut v, p) },
+                                    |move text| Msg.SetOutcomeDraft(slot, move text))
+                                if s.settings.outcome_goal_link {
+                                    let g = goal_at(s, s.outcome_goals[slot])
+                                    btn(mut v, p, "ro-goal", short_title(g.name, 22), 1, Msg.CycleOutcomeGoal(slot))
+                                }
+                            }
+                        }
+                    }
+                    3 => {
+                        v.text("rbd-sub", "Where should focused time go? Capacity is ${s.week_goal_h} h.", txt(mut v, p.muted, 13.5, ui.FACE_REGULAR))
+                        for i in 0..s.goals.len() {
+                            let g = s.goals[i]
+                            if !g.archived {
+                                v.row("rbd${g.id}", ui.Box { align: .Center, gap: 10.0 }) { mut v =>
+                                    let dot = v.style(ui.Style { bg: .Some(goal_color(g.color)), radius: 3.5 })
+                                    v.rect("rbddot", ui.Box { style: dot, w: .Fixed { pt: 7.0 }, h: .Fixed { pt: 7.0 } })
+                                    v.text_box("rbdname", short_title(g.name, 30), .Fixed { pt: 240.0 }, .Hug, txt(mut v, p.text, 14.0, ui.FACE_REGULAR))
+                                    btn(mut v, p, "rbd-minus", "−", 1, Msg.BudgetStep(g.id, 0))
+                                    v.text_box("rbdval", fmt_min(budget_min(s, g.id)), .Fixed { pt: 90.0 }, .Hug, txt(mut v, p.text, 14.0, ui.FACE_MEDIUM))
+                                    btn(mut v, p, "rbd-plus", "+", 1, Msg.BudgetStep(g.id, 1))
+                                    v.space()
+                                    v.text("rbdtracked", "tracked ${fmt_hours(goal_week_secs(s, g.id))} h", txt(mut v, p.dim, 12.0, ui.FACE_REGULAR))
+                                }
+                            }
+                        }
+                        bar(mut v, p, "rbd-bar", budget_total_min(s).to_f32() / (s.week_goal_h * 60).to_f32(), 620.0, 7.0, p.accent)
+                        v.text("rbd-total", "${fmt_min(budget_total_min(s))} of ${s.week_goal_h} h budgeted", txt(mut v, p.dim, 12.5, ui.FACE_REGULAR))
+                    }
+                    4 => {
+                        v.row("rwl-add", ui.Box { align: .Center, gap: 8.0 }) { mut v =>
+                            v.field("rwl-draft", "Add to the week …", s.week_draft,
+                                ui.FieldSpec { w: .Fill, h: .Fixed { pt: 40.0 }, style: field_st(mut v, p) },
+                                |move text| Msg.SetWeekDraft(move text))
+                            btn(mut v, p, "rwl-plus", "+ Add", 2, Msg.AddWeekTask)
+                        }
+                        v.row("rwl-est", ui.Box { align: .Center, gap: 6.0 }) { mut v =>
+                            v.text("rwl-est-label", "Estimate:", txt(mut v, p.dim, 12.5, ui.FACE_REGULAR))
+                            for mins in [15u64, 30u64, 60u64, 90u64, 120u64] {
+                                let sel = s.week_estimate == mins
+                                let est_st = v.style(ui.Style {
+                                    bg: .Some(if sel { p.surface2 } else { ui.Color.clear() }),
+                                    hover_bg: .Some(p.surface2),
+                                    border: .Some(if sel { ui.Color.over_srgb(p.surface, p.accent, 0.10) } else { p.border }),
+                                    border_w: 1.0, radius: 999.0, pad: ui.Insets.xy(10.0, 4.0),
+                                    color: .Some(if sel { p.text } else { p.muted }),
+                                    font: ui.Font.sized(12.0, ui.FACE_REGULAR),
+                                })
+                                v.button_styled("rwl-est${mins}", "${mins}m", est_st, Msg.PickEstimate(mins))
+                            }
+                            v.space()
+                            v.text("rwl-cap", "${fmt_min(planned_min(s))} of ${s.week_goal_h} h planned", txt(mut v, p.dim, 12.5, ui.FACE_REGULAR))
+                        }
+                        for i in 0..s.tasks.len() {
+                            let t = s.tasks[i]
+                            if t.day == -1i64 && !t.done {
+                                v.row("rwl${t.id}", ui.Box { align: .Center, gap: 10.0 }) { mut v =>
+                                    v.text("rwltitle", short_title(t.title, 46), txt(mut v, p.text, 13.5, ui.FACE_REGULAR))
+                                    v.space()
+                                    small_btn(mut v, p, "rwl-cycle", if t.estimate_min > 0 { fmt_min(t.estimate_min) } else { "+ est" }, Msg.CycleEstimate(t.id))
+                                }
+                            }
+                        }
+                    }
+                    _ => {
+                        v.text("rp-sub", "Give the largest tasks a day. The rest can stay in the week list.", txt(mut v, p.muted, 13.5, ui.FACE_REGULAR))
+                        let shown: u64 = 0
+                        for i in 0..s.tasks.len() {
+                            let t = s.tasks[i]
+                            if t.day == -1i64 && !t.done && t.estimate_min >= 60 && shown < 5 {
+                                v.row("rp${t.id}", ui.Box { align: .Center, gap: 8.0 }) { mut v =>
+                                    v.text("rptitle", short_title(t.title, 36), txt(mut v, p.text, 13.5, ui.FACE_REGULAR))
+                                    v.text("rpest", fmt_min(t.estimate_min), txt(mut v, p.dim, 12.0, ui.FACE_REGULAR))
+                                    v.space()
+                                    small_btn(mut v, p, "rp-mon", "Mon", Msg.PlaceTask(t.id, 0))
+                                    small_btn(mut v, p, "rp-tue", "Tue", Msg.PlaceTask(t.id, 1))
+                                    small_btn(mut v, p, "rp-wed", "Wed", Msg.PlaceTask(t.id, 2))
+                                    small_btn(mut v, p, "rp-thu", "Thu", Msg.PlaceTask(t.id, 3))
+                                    small_btn(mut v, p, "rp-fri", "Fri", Msg.PlaceTask(t.id, 4))
+                                }
+                                shown += 1
+                            }
+                        }
+                        if shown == 0 {
+                            v.text("rp-empty", "No large tasks in the week list.", txt(mut v, p.dim, 13.5, ui.FACE_REGULAR))
+                        }
+                    }
+                }
+            } else {
+                match s.ritual_step {
+                    0 => {
+                        if s.week_plan.outcomes.len() == 0 {
+                            v.text("fo-empty", "No outcomes were set this week.", txt(mut v, p.muted, 14.0, ui.FACE_REGULAR))
+                        }
+                        for i in 0..s.week_plan.outcomes.len() {
+                            let o = s.week_plan.outcomes[i]
+                            v.row("fo${o.id}", ui.Box { align: .Center, gap: 8.0 }) { mut v =>
+                                v.text("fotitle", short_title(o.title, 40), txt(mut v, p.text, 14.0, ui.FACE_REGULAR))
+                                v.space()
+                                small_btn(mut v, p, "fo-done", if o.state == 1 { "Done ✓" } else { "Done" }, Msg.OutcomeState(o.id, 1))
+                                small_btn(mut v, p, "fo-moved", if o.state == 2 { "Moved ✓" } else { "Moved" }, Msg.OutcomeState(o.id, 2))
+                                small_btn(mut v, p, "fo-dropped", if o.state == 3 { "Dropped ✓" } else { "Dropped" }, Msg.OutcomeState(o.id, 3))
+                            }
+                            v.field("fo-reflection", "One line of reflection (optional)", o.reflection,
+                                ui.FieldSpec { w: .Fill, h: .Fixed { pt: 34.0 }, style: field_st(mut v, p) },
+                                |move text| Msg.SetReflection(o.id, move text))
+                        }
+                    }
+                    1 => {
+                        for i in 0..s.goals.len() {
+                            let g = s.goals[i]
+                            if !g.archived {
+                                v.row("fa${g.id}", ui.Box { align: .Center, gap: 10.0 }) { mut v =>
+                                    let dot = v.style(ui.Style { bg: .Some(goal_color(g.color)), radius: 3.5 })
+                                    v.rect("fadot", ui.Box { style: dot, w: .Fixed { pt: 7.0 }, h: .Fixed { pt: 7.0 } })
+                                    v.text_box("faname", short_title(g.name, 30), .Fixed { pt: 240.0 }, .Hug, txt(mut v, p.text, 14.0, ui.FACE_REGULAR))
+                                    v.text("faval", "${fmt_min(goal_week_secs(s, g.id) / 60)} of ${fmt_min(budget_min(s, g.id))} budget", txt(mut v, p.muted, 13.0, ui.FACE_REGULAR))
+                                }
+                            }
+                        }
+                        v.text("fa-cap", "Planned ${fmt_min(planned_min(s))}, tracked ${fmt_hours(week_total_secs(s))} h of ${s.week_goal_h} h.", txt(mut v, p.dim, 12.5, ui.FACE_REGULAR))
+                    }
+                    2 => {
+                        v.text("fc-sub", "Decide for each open task before the week closes.", txt(mut v, p.muted, 13.5, ui.FACE_REGULAR))
+                        let shown: u64 = 0
+                        for i in 0..s.tasks.len() {
+                            let t = s.tasks[i]
+                            if !t.done && t.day >= -1i64 && shown < 7 {
+                                carry_row(s, p, t, mut v)
+                                shown += 1
+                            }
+                        }
+                        if shown == 0 {
+                            v.text("fc-empty", "Nothing open. Week closed cleanly.", txt(mut v, p.dim, 13.5, ui.FACE_REGULAR))
+                        }
+                    }
+                    _ => {
+                        v.text("fn-sub", "One outcome to start next week with. Optional.", txt(mut v, p.muted, 13.5, ui.FACE_REGULAR))
+                        v.field("fn-draft", "First outcome for next week", s.outcome_drafts[0],
+                            ui.FieldSpec { w: .Fill, h: .Fixed { pt: 40.0 }, style: field_st(mut v, p) },
+                            |move text| Msg.SetOutcomeDraft(0, move text))
+                    }
+                }
+            }
+            v.row("rfoot", ui.Box { align: .Center, gap: 10.0 }) { mut v =>
+                if s.ritual_step > 0 {
+                    btn(mut v, p, "r-back", "Back", 1, Msg.RitualStep(0))
+                }
+                v.space()
+                btn(mut v, p, "r-skip", "Skip for now", 0, Msg.CloseRitual)
+                if s.ritual_step + 1 < total_steps {
+                    btn(mut v, p, "r-next", "Continue", 2, Msg.RitualStep(1))
+                } else {
+                    btn(mut v, p, "r-finish", if monday { "Start the week" } else { "Close the week" }, 2, Msg.FinishRitual)
+                }
+            }
+        }
+    }
+}
+
+priv fn option_btn(mut v: ui.View<Msg>, p: Pal, key: str, label: str, sel: bool, move msg: Msg) {
+    let st = v.style(ui.Style {
+        bg: .Some(if sel { p.surface2 } else { ui.Color.clear() }),
+        hover_bg: .Some(p.surface2),
+        border: .Some(if sel { ui.Color.over_srgb(p.surface, p.accent, 0.10) } else { p.border }),
+        border_w: 1.0, radius: 999.0, pad: ui.Insets.xy(12.0, 6.0),
+        color: .Some(if sel { p.text } else { p.muted }),
+        font: ui.Font.sized(12.5, if sel { ui.FACE_MEDIUM } else { ui.FACE_REGULAR }),
+    })
+    v.button_styled(key, label, st, move msg)
+}
+
+priv fn sheet_shell(s: Model, p: Pal, title: str, width: f32, mut v: ui.View<Msg>, body: fn(Model, Pal, mut ui.View<Msg>)) {
+    let bst = v.style(ui.Style {
+        overlay: true, bg: .Some(ui.Color.from_rgb(0x000000u32, 0.62)),
+        pad: ui.Insets.all(36.0),
+    })
+    v.col("sheet-backdrop", ui.Box { style: bst, w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v =>
+        let pst = v.style(ui.Style {
+            bg: .Some(p.surface), radius: 18.0, border: .Some(p.border), border_w: 1.0,
+            pad: ui.Insets.all(30.0), shadow_blur: 28.0, shadow_dy: 10.0, shadow_alpha: 0.45,
+        })
+        v.col("sheet-panel", ui.Box { style: pst, w: .Fixed { pt: width }, gap: 16.0 }) { mut v =>
+            v.row("sheet-head", ui.Box { align: .Center, gap: 10.0 }) { mut v =>
+                v.text("sheet-title", title, txt(mut v, p.text, 25.0, ui.FACE_SEMIBOLD))
+                v.space()
+                small_btn(mut v, p, "sheet-close", "Close ✕", Msg.CloseSettings)
+            }
+            body(s, p, mut v)
+        }
+    }
+}
+
+priv fn settings_body(s: Model, p: Pal, mut v: ui.View<Msg>) {
+    let names: [str; 7] = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+    v.scroll("settings-scroll", ui.Box { h: .Fixed { pt: 520.0 } }) { mut v =>
+        v.col("settings-col", ui.Box { gap: 18.0, pad: ui.Insets { right: 6.0 } }) { mut v =>
+            v.col("set-ritual", ui.Box { gap: 8.0 }) { mut v =>
+                section_label(mut v, p, "sr-label", "Weekly ritual")
+                v.row("sr-row", ui.Box { gap: 8.0 }) { mut v =>
+                    option_btn(mut v, p, "sr-mon", "Monday morning", s.settings.ritual_timing == 0, Msg.SetRitualTiming(0))
+                    option_btn(mut v, p, "sr-sun", "Sunday evening", s.settings.ritual_timing == 1, Msg.SetRitualTiming(1))
+                    option_btn(mut v, p, "sr-fri", "Friday into next week", s.settings.ritual_timing == 2, Msg.SetRitualTiming(2))
+                }
+            }
+            v.col("set-outcomes", ui.Box { gap: 8.0 }) { mut v =>
+                section_label(mut v, p, "so-label", "Outcomes")
+                v.row("so-row", ui.Box { gap: 8.0 }) { mut v =>
+                    option_btn(mut v, p, "so-3", "Max 3", s.settings.outcome_limit == 3, Msg.SetOutcomeLimit(3))
+                    option_btn(mut v, p, "so-5", "Max 5", s.settings.outcome_limit == 5, Msg.SetOutcomeLimit(5))
+                    option_btn(mut v, p, "so-off", "No limit", s.settings.outcome_limit == 0, Msg.SetOutcomeLimit(0))
+                    option_btn(mut v, p, "so-link", if s.settings.outcome_goal_link { "Linked to goals" } else { "Free outcomes" }, s.settings.outcome_goal_link, Msg.ToggleOutcomeLink)
+                }
+            }
+            v.col("set-budgets", ui.Box { gap: 8.0 }) { mut v =>
+                section_label(mut v, p, "sb-label", "Budgets")
+                v.row("sb-row", ui.Box { gap: 8.0 }) { mut v =>
+                    option_btn(mut v, p, "sb-both", "Per goal and total", s.settings.budget_mode == 0, Msg.SetBudgetMode(0))
+                    option_btn(mut v, p, "sb-goal", "Per goal only", s.settings.budget_mode == 1, Msg.SetBudgetMode(1))
+                    option_btn(mut v, p, "sb-total", "Total only", s.settings.budget_mode == 2, Msg.SetBudgetMode(2))
+                }
+            }
+            v.col("set-capacity", ui.Box { gap: 8.0 }) { mut v =>
+                section_label(mut v, p, "sc-label", "Capacity")
+                v.row("sc-row", ui.Box { align: .Center, gap: 8.0 }) { mut v =>
+                    option_btn(mut v, p, "sc-week", "Weekly goal ${s.week_goal_h} h", !s.settings.capacity_custom, Msg.ToggleCapacityCustom)
+                    option_btn(mut v, p, "sc-days", "Hours per weekday", s.settings.capacity_custom, Msg.ToggleCapacityCustom)
+                    v.space()
+                    v.text("sc-total", "${fmt_min(capacity_min(s))} per week", txt(mut v, p.muted, 12.5, ui.FACE_REGULAR))
+                }
+                v.row("sc-days-row", ui.Box { gap: 10.0 }) { mut v =>
+                    for d in 0..7u64 {
+                        v.col("scd${d}", ui.Box { w: .Hug, align: .Center, gap: 5.0 }) { mut v =>
+                            v.text("scdname", names[d], txt(mut v, p.dim, 11.5, ui.FACE_MEDIUM))
+                            v.row("scdstep", ui.Box { w: .Hug, align: .Center, gap: 2.0 }) { mut v =>
+                                tiny_btn(mut v, p, "scd-minus", "−", Msg.CapacityDayStep(d, 0))
+                                v.text("scdval", "${s.settings.capacity_day_h[d]}h", txt(mut v, p.text, 12.5, ui.FACE_MEDIUM))
+                                tiny_btn(mut v, p, "scd-plus", "+", Msg.CapacityDayStep(d, 1))
+                            }
+                        }
+                    }
+                }
+                v.row("sc-goal", ui.Box { align: .Center, gap: 10.0 }) { mut v =>
+                    v.text("scg-label", "Weekly goal:", txt(mut v, p.muted, 13.0, ui.FACE_REGULAR))
+                    btn(mut v, p, "scg-minus", "−", 1, Msg.WeekGoalStep(0))
+                    v.text("scg-val", "${s.week_goal_h} h", txt(mut v, p.text, 14.0, ui.FACE_SEMIBOLD))
+                    btn(mut v, p, "scg-plus", "+", 1, Msg.WeekGoalStep(1))
+                }
+            }
+            v.col("set-theme", ui.Box { gap: 8.0 }) { mut v =>
+                section_label(mut v, p, "st-label", "Appearance")
+                v.row("st-row", ui.Box { gap: 8.0 }) { mut v =>
+                    option_btn(mut v, p, "st-dark", "Dark", s.dark, Msg.ToggleDark)
+                    option_btn(mut v, p, "st-light", "Light", !s.dark, Msg.ToggleDark)
+                }
+            }
+            v.row("set-onboard", ui.Box { align: .Center, gap: 10.0 }) { mut v =>
+                btn(mut v, p, "restart-onboarding", "Restart onboarding", 1, Msg.RestartOnboarding)
+            }
+        }
+    }
+}
+
+priv fn onboarding_sheet(s: Model, p: Pal, mut v: ui.View<Msg>) {
+    let titles: [str; 10] = [
+        "Superfocus", "Welcome", "Your week in hours", "When do you plan?",
+        "Outcomes", "Your first goal", "Today and Plan", "Calendar, Focus, Goals",
+        "Review and rituals", "All set",
+    ]
+    let bst = v.style(ui.Style {
+        overlay: true, bg: .Some(ui.Color.from_rgb(0x000000u32, 0.62)),
+        pad: ui.Insets.all(36.0),
+    })
+    v.col("onboard-backdrop", ui.Box { style: bst, w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v =>
+        let pst = v.style(ui.Style {
+            bg: .Some(p.surface), radius: 18.0, border: .Some(p.border), border_w: 1.0,
+            pad: ui.Insets.all(32.0), shadow_blur: 28.0, shadow_dy: 10.0, shadow_alpha: 0.45,
+        })
+        v.col("onboard-panel", ui.Box { style: pst, w: .Fixed { pt: 620.0 }, gap: 18.0 }) { mut v =>
+            v.row("ob-head", ui.Box { align: .Center, gap: 8.0 }) { mut v =>
+                v.text("ob-title", titles[s.onboard_step], txt(mut v, p.text, 27.0, ui.FACE_SEMIBOLD))
+                v.space()
+                for i in 0..10u64 {
+                    let dot = v.style(ui.Style {
+                        bg: .Some(if i == s.onboard_step { p.accent } else { p.track }), radius: 3.5,
+                    })
+                    v.rect("obdot${i}", ui.Box { style: dot, w: .Fixed { pt: 7.0 }, h: .Fixed { pt: 7.0 } })
+                }
+            }
+            match s.onboard_step {
+                0 => {
+                    v.text("ob-vision", "Connect the week to the day.", txt(mut v, p.text, 30.0, ui.FACE_SEMIBOLD))
+                    v.text("ob-vision-sub", "Superfocus turns a few weekly outcomes into calm, focused days. Less list management, more finished work that matters.", txt(mut v, p.muted, 15.0, ui.FACE_REGULAR))
+                    v.text("ob-vision-mvp", "The MVP: outcomes, budgets, a week list, focus time, and a Friday review.", txt(mut v, p.dim, 13.0, ui.FACE_REGULAR))
+                }
+                1 => {
+                    v.text("ob-sub", "Goals, a calm week plan, and focused time. Two minutes of setup.", txt(mut v, p.muted, 14.0, ui.FACE_REGULAR))
+                    v.field("ob-name", "Your name (optional)", s.settings.name,
+                        ui.FieldSpec { w: .Fill, h: .Fixed { pt: 42.0 }, style: field_st(mut v, p) },
+                        |move text| Msg.SetOnboardName(move text))
+                    v.row("ob-theme", ui.Box { gap: 8.0 }) { mut v =>
+                        option_btn(mut v, p, "ob-dark", "Dark", s.dark, Msg.ToggleDark)
+                        option_btn(mut v, p, "ob-light", "Light", !s.dark, Msg.ToggleDark)
+                    }
+                }
+                2 => {
+                    v.text("ob-sub", "How many focused hours fit a normal week?", txt(mut v, p.muted, 14.0, ui.FACE_REGULAR))
+                    v.row("ob-cap", ui.Box { align: .Center, gap: 12.0 }) { mut v =>
+                        btn(mut v, p, "ob-minus", "−", 1, Msg.WeekGoalStep(0))
+                        v.text("ob-val", "${s.week_goal_h} h", txt(mut v, p.text, 30.0, ui.FACE_SEMIBOLD))
+                        btn(mut v, p, "ob-plus", "+", 1, Msg.WeekGoalStep(1))
+                        v.space()
+                        v.text("ob-note", "Per-weekday hours live in Settings.", txt(mut v, p.dim, 12.5, ui.FACE_REGULAR))
+                    }
+                }
+                3 => {
+                    v.text("ob-sub", "Pick your planning moment. You can change it anytime.", txt(mut v, p.muted, 14.0, ui.FACE_REGULAR))
+                    v.row("ob-ritual", ui.Box { gap: 8.0 }) { mut v =>
+                        option_btn(mut v, p, "ob-mon", "Monday morning", s.settings.ritual_timing == 0, Msg.SetRitualTiming(0))
+                        option_btn(mut v, p, "ob-sun", "Sunday evening", s.settings.ritual_timing == 1, Msg.SetRitualTiming(1))
+                        option_btn(mut v, p, "ob-fri", "Friday into next week", s.settings.ritual_timing == 2, Msg.SetRitualTiming(2))
+                    }
+                }
+                4 => {
+                    v.text("ob-sub", "Outcomes are what would make a week a win.", txt(mut v, p.muted, 14.0, ui.FACE_REGULAR))
+                    v.row("ob-outcomes", ui.Box { gap: 8.0 }) { mut v =>
+                        option_btn(mut v, p, "ob-max3", "Max 3", s.settings.outcome_limit == 3, Msg.SetOutcomeLimit(3))
+                        option_btn(mut v, p, "ob-max5", "Max 5", s.settings.outcome_limit == 5, Msg.SetOutcomeLimit(5))
+                        option_btn(mut v, p, "ob-nolimit", "No limit", s.settings.outcome_limit == 0, Msg.SetOutcomeLimit(0))
+                        option_btn(mut v, p, "ob-link", if s.settings.outcome_goal_link { "Linked to goals" } else { "Free outcomes" }, s.settings.outcome_goal_link, Msg.ToggleOutcomeLink)
+                    }
+                }
+                5 => {
+                    v.text("ob-sub", "One goal to start with. Leave empty to explore the samples.", txt(mut v, p.muted, 14.0, ui.FACE_REGULAR))
+                    v.field("ob-goal", "For example: Grow my project", s.onboard_goal,
+                        ui.FieldSpec { w: .Fill, h: .Fixed { pt: 42.0 }, style: field_st(mut v, p) },
+                        |move text| Msg.SetOnboardGoal(move text))
+                }
+                6 => {
+                    v.text("ob-sub", "Today holds the day. Plan holds the week: outcomes, budgets, capacity, and the week list for tasks without a day yet.", txt(mut v, p.muted, 14.0, ui.FACE_REGULAR))
+                }
+                7 => {
+                    v.text("ob-sub", "Calendar shows the month. Focus is one task and a timer. Goals collect your weekly hours per direction.", txt(mut v, p.muted, 14.0, ui.FACE_REGULAR))
+                }
+                8 => {
+                    v.text("ob-sub", "Review compares planned against tracked. The Monday ritual plans, the Friday review closes, and nothing rolls over silently.", txt(mut v, p.muted, 14.0, ui.FACE_REGULAR))
+                }
+                _ => {
+                    v.text("ob-happy", "Happy productivity", txt(mut v, p.text, 34.0, ui.FACE_SEMIBOLD))
+                    v.text("ob-happy-sub", "One week, a few outcomes, one focused day at a time.", txt(mut v, p.muted, 15.0, ui.FACE_REGULAR))
+                }
+            }
+            v.row("ob-foot", ui.Box { align: .Center, gap: 10.0 }) { mut v =>
+                if s.onboard_step > 0 {
+                    btn(mut v, p, "ob-back", "Back", 1, Msg.OnboardStep(0))
+                }
+                v.space()
+                btn(mut v, p, "ob-skip", "Skip", 0, Msg.OnboardSkip)
+                if s.onboard_step < 9 {
+                    btn(mut v, p, "ob-next", "Continue", 2, Msg.OnboardStep(1))
+                } else {
+                    btn(mut v, p, "ob-finish", "Start", 2, Msg.OnboardFinish)
+                }
+            }
+        }
+    }
+}
+
+priv fn hint_bar(s: Model, p: Pal, key: str, text: str, mut v: ui.View<Msg>) {
+    if hint_seen(s, key) { return }
+    let st = v.style(ui.Style {
+        bg: .Some(ui.Color.over_srgb(p.bg, p.accent, 0.08)),
+        radius: 10.0, border: .Some(p.border), border_w: 1.0,
+        pad: ui.Insets.xy(14.0, 9.0),
+    })
+    v.row("hint-${key}", ui.Box { style: st, align: .Center, gap: 10.0 }) { mut v =>
+        let dot = v.style(ui.Style { bg: .Some(p.accent), radius: 3.0 })
+        v.rect("hint-dot", ui.Box { style: dot, w: .Fixed { pt: 6.0 }, h: .Fixed { pt: 6.0 } })
+        v.text("hint-text", text, txt(mut v, p.muted, 12.5, ui.FACE_REGULAR))
+        v.space()
+        small_btn(mut v, p, "hint-ok", "Got it", Msg.DismissHint(key.clone()))
+    }
+}
+
+priv fn nav_bar(s: Model, p: Pal, mut v: ui.View<Msg>) {
+    v.row("nav", ui.Box { h: .Fixed { pt: 58.0 }, align: .Center, gap: 6.0, pad: ui.Insets.xy(26.0, 0.0) }) { mut v =>
+        // Aperture signet (brand/signet-color.svg): four 62-degree arcs
+        // centered on the diagonals, gaps on the axes, square focus center.
+        // Geometry scaled from the 512 grid: ring radius 160, stroke 56,
+        // center square 72 with radius 16.
+        v.stack("logo", ui.Box { w: .Fixed { pt: 26.0 }, h: .Fixed { pt: 26.0 } }) { mut v =>
+            let ink = p.accent
+            v.canvas("logo-arcs", ui.Size { w: 26.0, h: 26.0 }, |mut c, _| {
+                let center = ui.canvas.Pt.new(13.0, 13.0)
+                let st = ui.canvas.StrokeStyle { width: 2.84, ink }
+                // Arc centers at 45/135/225/315 degrees, span 62 degrees.
+                c.arc(center, 8.13, 0.244, 1.326, st)
+                c.arc(center, 8.13, 1.815, 2.897, st)
+                c.arc(center, 8.13, 3.386, 4.468, st)
+                c.arc(center, 8.13, 4.957, 6.039, st)
+            })
+            v.col("logo-center-wrap", ui.Box { w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v =>
+                let core = v.style(ui.Style { bg: .Some(p.accent), radius: 0.8 })
+                v.rect("logo-core", ui.Box { style: core, w: .Fixed { pt: 3.7 }, h: .Fixed { pt: 3.7 } })
+            }
+        }
+        v.text("brand", "Superfocus", txt(mut v, p.text, 16.5, ui.FACE_SEMIBOLD))
+        v.spacer("nav-gap", .Fixed { pt: 22.0 }, .Hug)
+        btn(mut v, p, "nav0", "Today", if s.view == 0 { 3 } else { 0 }, Msg.Nav(0))
+        btn(mut v, p, "nav1", "Plan", if s.view == 1 { 3 } else { 0 }, Msg.Nav(1))
+        btn(mut v, p, "nav2", "Calendar", if s.view == 2 { 3 } else { 0 }, Msg.Nav(2))
+        btn(mut v, p, "nav3", "Focus", if s.view == 3 { 3 } else { 0 }, Msg.Nav(3))
+        btn(mut v, p, "nav4", "Goals", if s.view == 4 { 3 } else { 0 }, Msg.Nav(4))
+        btn(mut v, p, "nav5", "Review", if s.view == 5 { 3 } else { 0 }, Msg.Nav(5))
+        v.space()
+        btn(mut v, p, "search-btn", "Search   ⌘K", 1, Msg.PaletteKey)
+        btn(mut v, p, "theme-btn", if s.dark { "Light" } else { "Dark" }, 0, Msg.ToggleDark)
+        btn(mut v, p, "settings-btn", "Settings", 0, Msg.OpenSettings)
+        let av = v.style(ui.Style {
+            bg: .Some(p.accent), color: .Some(p.on_accent), radius: 14.0,
+            pad: ui.Insets.all(0.0), font: ui.Font.sized(13.0, ui.FACE_SEMIBOLD),
+            text_align: .Some(.Center),
+        })
+        v.button_box("avatar", "P", .Fixed { pt: 28.0 }, .Fixed { pt: 28.0 }, av, Msg.Nav(4))
+    }
+    let line = v.style(ui.Style { bg: .Some(p.line) })
+    v.rect("nav-line", ui.Box { style: line, w: .Fill, h: .Fixed { pt: 1.0 } })
+}
+
+priv fn palette(s: Model, p: Pal, mut v: ui.View<Msg>) {
+    let bst = v.style(ui.Style {
+        overlay: true, bg: .Some(ui.Color.from_rgb(0x000000u32, 0.62)),
+        pad: ui.Insets.all(36.0),
+    })
+    v.col("palette-backdrop", ui.Box { style: bst, w: .Fill, h: .Fill, align: .Center, justify: .Center }) { mut v =>
+        let pst = v.style(ui.Style {
+            bg: .Some(p.surface), radius: 16.0, border: .Some(p.border), border_w: 1.0,
+            pad: ui.Insets.all(18.0), shadow_blur: 28.0, shadow_dy: 10.0, shadow_alpha: 0.45,
+        })
+        v.col("palette-panel", ui.Box { style: pst, w: .Fixed { pt: 560.0 }, gap: 12.0 }) { mut v =>
+            v.row("phead", ui.Box { align: .Center }) { mut v =>
+                section_label(mut v, p, "p-label", "Command menu")
+                v.space()
+                small_btn(mut v, p, "p-close", "Close ✕", Msg.PaletteClose)
+            }
+            v.field("search", "Search tasks …", s.search,
+                ui.FieldSpec { w: .Fill, h: .Fixed { pt: 42.0 }, style: field_st(mut v, p) },
+                |move text| Msg.Search(move text))
+            let q = std.text.ascii_lower_str(s.search.trim())
+            let shown: u64 = 0
+            for i in 0..s.tasks.len() {
+                let t = s.tasks[i]
+                let hit = q.is_empty() || std.text.ascii_lower_str(t.title).contains(q)
+                if hit && !t.done && shown < 6 {
+                    let g = goal_at(s, t.goal_id)
+                    let rst = v.style(ui.Style {
+                        bg: .Some(if shown == 0 { p.surface2 } else { ui.Color.clear() }), hover_bg: .Some(p.surface2),
+                        radius: 9.0, pad: ui.Insets.xy(12.0, 9.0),
+                        color: .Some(p.text), font: ui.Font.sized(13.5, ui.FACE_REGULAR),
+                        text_align: .Some(.Left),
+                    })
+                    v.button_styled("pres${t.id}", "▶  ${short_title(t.title, 44)}   ·   ${short_title(g.name, 24)}", rst, Msg.PalettePick(t.id))
+                    shown += 1
+                }
+            }
+            if shown == 0 {
+                v.text("p-empty", "No open task found.", txt(mut v, p.dim, 13.0, ui.FACE_REGULAR))
+            }
+            v.text("p-hints", "1 Today · 2 Plan · 3 Calendar · 4 Focus · 5 Goals · 6 Review", txt(mut v, p.dim, 11.5, ui.FACE_REGULAR))
+        }
+    }
+}
+
+pub fn draw(s: Model, mut v: ui.View<Msg>) {
+    let p = pal(s.dark)
+    let root = v.style(ui.Style { bg: .Some(p.bg) })
+    v.stack("root", ui.Box { style: root, w: .Fill, h: .Fill }) { mut v =>
+        v.key(ui.KeyIn.Char { ch: 110u32 }, ui.Mods {}, Msg.NewKey)
+        v.key(ui.KeyIn.Char { ch: 102u32 }, ui.Mods {}, Msg.FocusKey)
+        v.key(ui.KeyIn.Char { ch: 107u32 }, ui.Mods { cmd: true }, Msg.PaletteKey)
+        v.key(ui.KeyIn.Char { ch: 49u32 }, ui.Mods {}, Msg.Nav(0))
+        v.key(ui.KeyIn.Char { ch: 50u32 }, ui.Mods {}, Msg.Nav(1))
+        v.key(ui.KeyIn.Char { ch: 51u32 }, ui.Mods {}, Msg.Nav(2))
+        v.key(ui.KeyIn.Char { ch: 52u32 }, ui.Mods {}, Msg.Nav(3))
+        v.key(ui.KeyIn.Char { ch: 53u32 }, ui.Mods {}, Msg.Nav(4))
+        v.key(ui.KeyIn.Char { ch: 54u32 }, ui.Mods {}, Msg.Nav(5))
+        v.key(ui.KeyIn.Escape, ui.Mods {}, Msg.Escape)
+        v.key(ui.KeyIn.Enter, ui.Mods {}, Msg.EnterKey)
+        if s.view == 3 {
+            v.key(ui.KeyIn.Enter, ui.Mods { cmd: true }, Msg.FocusComplete)
+        }
+        if s.view == 3 {
+            v.col("focus-root", ui.Box { h: .Fill, pad: ui.Insets.xy(36.0, 26.0), gap: 10.0 }) { mut v =>
+                view_focus(s, p, mut v)
+            }
+        } else {
+            v.col("main", ui.Box { h: .Fill }) { mut v =>
+                nav_bar(s, p, mut v)
+                if !s.notice.is_empty() {
+                    let nst = v.style(ui.Style {
+                        bg: .Some(ui.Color.over_srgb(p.bg, p.accent, 0.16)),
+                        pad: ui.Insets.xy(36.0, 8.0),
+                    })
+                    v.row("notice", ui.Box { style: nst, align: .Center, gap: 10.0 }) { mut v =>
+                        v.text("notice-text", s.notice, txt(mut v, p.text, 12.5, ui.FACE_REGULAR))
+                        v.space()
+                        small_btn(mut v, p, "notice-x", "✕", Msg.DismissNotice)
+                    }
+                }
+                v.col("content", ui.Box { h: .Fill, pad: ui.Insets.xy(36.0, 22.0), gap: 16.0 }) { mut v =>
+                    match s.view {
+                        1 => view_plan(s, p, mut v)
+                        2 => view_calendar(s, p, mut v)
+                        4 => view_goals(s, p, mut v)
+                        5 => view_review(s, p, mut v)
+                        _ => view_today(s, p, mut v)
+                    }
+                }
+            }
+        }
+        if s.palette_open {
+            palette(s, p, mut v)
+        }
+        if s.ritual != 0 {
+            ritual_sheet(s, p, mut v)
+        }
+        if s.settings_open {
+            sheet_shell(s, p, "Settings", 700.0, mut v, settings_body)
+        }
+        if !s.onboarded {
+            onboarding_sheet(s, p, mut v)
+        }
+    }
+}

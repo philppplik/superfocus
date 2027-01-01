@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="1024" height="1024">
+<rect width="512" height="512" fill="#101116"/>
+<line x1="0" y1="0" x2="0" y2="512" stroke="#3A3B46" stroke-width="1"/>
+<line x1="0" y1="0" x2="512" y2="0" stroke="#3A3B46" stroke-width="1"/>
+<line x1="64" y1="0" x2="64" y2="512" stroke="#3A3B46" stroke-width="1"/>
+<line x1="0" y1="64" x2="512" y2="64" stroke="#3A3B46" stroke-width="1"/>
+<line x1="128" y1="0" x2="128" y2="512" stroke="#3A3B46" stroke-width="1"/>
+<line x1="0" y1="128" x2="512" y2="128" stroke="#3A3B46" stroke-width="1"/>
+<line x1="192" y1="0" x2="192" y2="512" stroke="#3A3B46" stroke-width="1"/>
+<line x1="0" y1="192" x2="512" y2="192" stroke="#3A3B46" stroke-width="1"/>
+<line x1="256" y1="0" x2="256" y2="512" stroke="#3A3B46" stroke-width="1"/>
+<line x1="0" y1="256" x2="512" y2="256" stroke="#3A3B46" stroke-width="1"/>
+<line x1="320" y1="0" x2="320" y2="512" stroke="#3A3B46" stroke-width="1"/>
+<line x1="0" y1="320" x2="512" y2="320" stroke="#3A3B46" stroke-width="1"/>
+<line x1="384" y1="0" x2="384" y2="512" stroke="#3A3B46" stroke-width="1"/>
+<line x1="0" y1="384" x2="512" y2="384" stroke="#3A3B46" stroke-width="1"/>
+<line x1="448" y1="0" x2="448" y2="512" stroke="#3A3B46" stroke-width="1"/>
+<line x1="0" y1="448" x2="512" y2="448" stroke="#3A3B46" stroke-width="1"/>
+<line x1="512" y1="0" x2="512" y2="512" stroke="#3A3B46" stroke-width="1"/>
+<line x1="0" y1="512" x2="512" y2="512" stroke="#3A3B46" stroke-width="1"/>
+<circle cx="256" cy="256" r="188" fill="none" stroke="#5653D6" stroke-width="1.5" stroke-dasharray="6 6"/>
+<circle cx="256" cy="256" r="132" fill="none" stroke="#5653D6" stroke-width="1.5" stroke-dasharray="6 6"/>
+<circle cx="256" cy="256" r="160" fill="none" stroke="#8B89FF" stroke-width="1.5" stroke-dasharray="2 6"/>
+<rect x="68" y="68" width="376" height="376" fill="none" stroke="#3A3B46" stroke-width="1.5" stroke-dasharray="6 6"/>
+
+
+<path d="M 411.25 294.71 A 160 160 0 0 1 294.71 411.25" fill="none" stroke="#6E6BF2" stroke-width="56" stroke-linecap="butt"/>
+<path d="M 217.29 411.25 A 160 160 0 0 1 100.75 294.71" fill="none" stroke="#6E6BF2" stroke-width="56" stroke-linecap="butt"/>
+<path d="M 100.75 217.29 A 160 160 0 0 1 217.29 100.75" fill="none" stroke="#6E6BF2" stroke-width="56" stroke-linecap="butt"/>
+<path d="M 294.71 100.75 A 160 160 0 0 1 411.25 217.29" fill="none" stroke="#6E6BF2" stroke-width="56" stroke-linecap="butt"/>
+<rect x="220" y="220" width="72" height="72" rx="16" fill="#6E6BF2"/>
+
+</svg>

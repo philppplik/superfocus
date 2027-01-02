@@ -1506,8 +1506,17 @@ priv fn settings_body(s: Model, p: Pal, mut v: ui.View<Msg>) {
                     option_btn(mut v, p, "st-light", "Light", !s.dark, Msg.ToggleDark)
                 }
             }
-            v.row("set-onboard", ui.Box { align: .Center, gap: 10.0 }) { mut v =>
-                btn(mut v, p, "restart-onboarding", "Restart onboarding", 1, Msg.RestartOnboarding)
+            v.col("set-data", ui.Box { gap: 8.0 }) { mut v =>
+                section_label(mut v, p, "sd-label", "Your data")
+                v.text("sd-hint", "Your data stays stored locally on this device,", txt(mut v, p.muted, 13.0, ui.FACE_REGULAR))
+                v.text("sd-hint-2", "in this browser or in a local file. Nothing is sent to a server.", txt(mut v, p.muted, 13.0, ui.FACE_REGULAR))
+                v.row("sd-row", ui.Box { align: .Center, gap: 10.0 }) { mut v =>
+                    btn(mut v, p, "restart-onboarding", "Restart onboarding", 1, Msg.RestartOnboarding)
+                    btn(mut v, p, "reset-sample", if s.reset_armed { "Really reset? Tap again" } else { "Reset sample data" }, if s.reset_armed { 2 } else { 1 }, Msg.ResetSampleData)
+                }
+                if s.reset_armed {
+                    v.text("sd-warn", "This replaces your current plan with the sample data.", txt(mut v, p.dim, 12.5, ui.FACE_REGULAR))
+                }
             }
         }
     }
@@ -1546,8 +1555,11 @@ priv fn onboarding_sheet(s: Model, p: Pal, mut v: ui.View<Msg>) {
                         v.text("ob-vision-mvp-2", "focus time, a Friday review.", txt(mut v, p.dim, 13.0, ui.FACE_REGULAR))
                     } else {
                         v.text("ob-vision", "Connect the week to the day.", txt(mut v, p.text, 30.0, ui.FACE_SEMIBOLD))
-                        v.text("ob-vision-sub", "Superfocus turns a few weekly outcomes into calm, focused days. Less list management, more finished work that matters.", txt(mut v, p.muted, 15.0, ui.FACE_REGULAR))
-                        v.text("ob-vision-mvp", "The MVP: outcomes, budgets, a week list, focus time, and a Friday review.", txt(mut v, p.dim, 13.0, ui.FACE_REGULAR))
+                        v.text("ob-vision-sub", "Superfocus turns a few weekly outcomes into", txt(mut v, p.muted, 15.0, ui.FACE_REGULAR))
+                        v.text("ob-vision-sub-2", "calm, focused days. Less list management,", txt(mut v, p.muted, 15.0, ui.FACE_REGULAR))
+                        v.text("ob-vision-sub-3", "more finished work that matters.", txt(mut v, p.muted, 15.0, ui.FACE_REGULAR))
+                        v.text("ob-vision-mvp", "The MVP: outcomes, budgets, a week list,", txt(mut v, p.dim, 13.0, ui.FACE_REGULAR))
+                        v.text("ob-vision-mvp-2", "focus time, and a Friday review.", txt(mut v, p.dim, 13.0, ui.FACE_REGULAR))
                     }
                 }
                 1 => {
@@ -1594,13 +1606,19 @@ priv fn onboarding_sheet(s: Model, p: Pal, mut v: ui.View<Msg>) {
                         |move text| Msg.SetOnboardGoal(move text))
                 }
                 6 => {
-                    v.text("ob-sub", "Today holds the day. Plan holds the week: outcomes, budgets, capacity, and the week list for tasks without a day yet.", txt(mut v, p.muted, 14.0, ui.FACE_REGULAR))
+                    v.text("ob-sub", "Today holds the day. Plan holds the week:", txt(mut v, p.muted, 14.0, ui.FACE_REGULAR))
+                    v.text("ob-sub-2", "outcomes, budgets, capacity, and the week list", txt(mut v, p.muted, 14.0, ui.FACE_REGULAR))
+                    v.text("ob-sub-3", "for tasks without a day yet.", txt(mut v, p.muted, 14.0, ui.FACE_REGULAR))
                 }
                 7 => {
-                    v.text("ob-sub", "Calendar shows the month. Focus is one task and a timer. Goals collect your weekly hours per direction.", txt(mut v, p.muted, 14.0, ui.FACE_REGULAR))
+                    v.text("ob-sub", "Calendar shows the month. Focus is one task", txt(mut v, p.muted, 14.0, ui.FACE_REGULAR))
+                    v.text("ob-sub-2", "and a timer. Goals collect your weekly hours", txt(mut v, p.muted, 14.0, ui.FACE_REGULAR))
+                    v.text("ob-sub-3", "per direction.", txt(mut v, p.muted, 14.0, ui.FACE_REGULAR))
                 }
                 8 => {
-                    v.text("ob-sub", "Review compares planned against tracked. The Monday ritual plans, the Friday review closes, and nothing rolls over silently.", txt(mut v, p.muted, 14.0, ui.FACE_REGULAR))
+                    v.text("ob-sub", "Review compares planned against tracked.", txt(mut v, p.muted, 14.0, ui.FACE_REGULAR))
+                    v.text("ob-sub-2", "The Monday ritual plans, the Friday review", txt(mut v, p.muted, 14.0, ui.FACE_REGULAR))
+                    v.text("ob-sub-3", "closes, and nothing rolls over silently.", txt(mut v, p.muted, 14.0, ui.FACE_REGULAR))
                 }
                 _ => {
                     v.text("ob-happy", "Happy productivity", txt(mut v, p.text, 34.0, ui.FACE_SEMIBOLD))

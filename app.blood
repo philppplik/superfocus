@@ -128,7 +128,7 @@ pub enum Msg {
     ToggleOutcomeLink, SetBudgetMode(u64), CapacityDayStep(u64, u64),
     ToggleCapacityCustom, SetReflection(u64, str),
     OnboardStep(u64), OnboardSkip, OnboardFinish, SetOnboardName(str),
-    SetOnboardGoal(str), RestartOnboarding, DismissHint(str)
+    SetOnboardGoal(str), RestartOnboarding, DismissHint(str), ResetSampleData
 }
 
 pub struct Model {
@@ -181,6 +181,7 @@ pub struct Model {
     pub notice: str = ""
     pub clock_scheduled: bool = false
     pub menu_open: bool = false
+    pub reset_armed: bool = false
     pub compact: bool = false
     pub dirty: bool = false
 }
@@ -995,8 +996,8 @@ pub fn on(mut s: Model, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> 
             }
         }
 
-        Msg.OpenSettings => { s.menu_open = false; s.settings_open = true }
-        Msg.CloseSettings => { s.settings_open = false }
+        Msg.OpenSettings => { s.menu_open = false; s.settings_open = true; s.reset_armed = false }
+        Msg.CloseSettings => { s.settings_open = false; s.reset_armed = false }
         Msg.SetRitualTiming(v) => { s.settings.ritual_timing = v; s.dirty = true }
         Msg.SetOutcomeLimit(v) => { s.settings.outcome_limit = v; s.dirty = true }
         Msg.ToggleOutcomeLink => {
@@ -1061,6 +1062,60 @@ pub fn on(mut s: Model, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> 
             s.settings_open = false
             s.onboarded = false
             s.onboard_step = 0
+        }
+        Msg.ResetSampleData => {
+            if !s.reset_armed {
+                // Two-step confirm inside Settings, no browser dialog.
+                s.reset_armed = true
+            } else {
+                // Back to the sample data and onboarding, keeping the
+                // real date, clock, theme, and layout of this device.
+                // Web and native persistence save the result like any
+                // other change, so no storage bridge is needed.
+                let fresh = seed_model(s.today_ix)
+                s.view = 0
+                s.prev_view = 0
+                s.goals = fresh.goals.clone()
+                s.tasks = fresh.tasks.clone()
+                for i in 0..s.tasks.len() {
+                    if !s.tasks[i].week_start.is_empty() {
+                        s.tasks[i].week_start = s.week_start_current.clone()
+                    }
+                }
+                s.next_id = fresh.next_id
+                s.running_id = 0
+                s.focus_id = fresh.focus_id
+                s.draft = ""
+                s.draft_goal = 1
+                s.draft_top = false
+                s.plan_drafts = fresh.plan_drafts.clone()
+                s.goal_draft = ""
+                s.week_goal_h = fresh.week_goal_h
+                s.week_secs = fresh.week_secs.clone()
+                s.other_secs = fresh.other_secs
+                s.week_plan = fresh.week_plan.clone()
+                s.week_plan.week_start = s.week_start_current.clone()
+                s.week_records = []
+                s.doc_loaded = false
+                s.ritual = 0
+                s.ritual_step = 0
+                s.outcome_drafts = fresh.outcome_drafts.clone()
+                s.outcome_goals = fresh.outcome_goals.clone()
+                s.settings = fresh.settings.clone()
+                s.settings_open = false
+                s.onboarded = false
+                s.onboard_step = 0
+                s.onboard_goal = ""
+                s.dismissed_hints = []
+                s.week_draft = ""
+                s.week_estimate = fresh.week_estimate
+                s.palette_open = false
+                s.search = ""
+                s.notice = ""
+                s.menu_open = false
+                s.reset_armed = false
+                s.dirty = true
+            }
         }
         Msg.DismissHint(key) => {
             if !hint_seen(s, key) {

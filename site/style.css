@@ -258,3 +258,90 @@ footer { border-top: 1px solid var(--line-soft); padding: 48px 0 56px; }
 }
 .btn { text-align: center; }
 @media (max-width: 380px) { .btn { padding: 13px 18px; font-size: 15px; } }
+
+/* Scroll-guided feature stack */
+.stack { max-width: 880px; margin: 0 auto; }
+.stack-card {
+  position: sticky;
+  top: calc(84px + var(--i) * 14px);
+  min-height: 320px;
+  margin-bottom: 28px;
+  padding: 44px;
+  display: flex; flex-direction: column; justify-content: center;
+  border-radius: 24px;
+  border-color: var(--line-soft);
+  transform-origin: center top;
+  will-change: transform, filter;
+}
+.stack-card:last-child { margin-bottom: 0; }
+.stack-card .card-icon { width: 56px; height: 56px; border-radius: 16px; margin-bottom: 26px; }
+.stack-card .card-icon .icon { width: 28px; height: 28px; }
+.stack-card h3 { font-size: clamp(26px, 3.4vw, 34px); letter-spacing: -0.02em; margin-bottom: 12px; }
+.stack-card p { font-size: 17.5px; line-height: 1.6; max-width: 560px; }
+.stack-card:nth-child(1) { background: #191a2b; }
+.stack-card:nth-child(2) { background: #152022; }
+.stack-card:nth-child(3) { background: #1b1d24; }
+.stack-card:nth-child(4) { background: #1e1a29; }
+.stack-card:nth-child(5) { background: #141d2b; }
+.stack-card:nth-child(6) { background: #171b1e; }
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .stack-card { transform: none !important; filter: none !important; }
+}
+
+/* Screenshot carousel */
+.carousel { max-width: 980px; margin: 0 auto; }
+.carousel-viewport {
+  overflow-x: auto; overflow-y: hidden;
+  scroll-snap-type: x mandatory;
+  border-radius: 18px;
+  scrollbar-width: none;
+  outline: none;
+}
+.carousel-viewport::-webkit-scrollbar { display: none; }
+.carousel-viewport:focus-visible { outline: 1.5px solid var(--iris-light); outline-offset: 4px; }
+.carousel-track { display: flex; }
+.carousel .slide { flex: 0 0 100%; margin: 0; scroll-snap-align: start; scroll-snap-stop: always; }
+.carousel .frame { border: 1px solid var(--line); border-radius: 18px; overflow: hidden; background: var(--ink-2); }
+.carousel .frame img { width: 100%; }
+.carousel figcaption { color: var(--muted); font-size: 15px; margin-top: 16px; text-align: center; }
+.carousel-controls {
+  display: flex; align-items: center; gap: 18px;
+  max-width: 520px; margin: 22px auto 0;
+}
+.carousel-btn {
+  flex: none; width: 46px; height: 46px; border-radius: 14px;
+  display: inline-flex; align-items: center; justify-content: center;
+  color: var(--paper); background: var(--ink-2);
+  border: 1px solid var(--line-soft); cursor: pointer;
+}
+.carousel-btn:hover { border-color: rgba(245,245,247,0.16); color: var(--iris-light); }
+.carousel-btn:focus-visible { outline: 1.5px solid var(--iris-light); outline-offset: 3px; }
+.carousel-count { color: var(--muted); font-size: 14.5px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.carousel-progress {
+  flex: 1; height: 3px; border-radius: 999px;
+  background: rgba(245,245,247,0.08); overflow: hidden;
+}
+.carousel-progress span {
+  display: block; height: 100%; width: 25%;
+  background: var(--iris-light); border-radius: 999px;
+  transition: width 0.35s ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .carousel-progress span { transition: none; }
+}
+
+/* Questions, centered */
+.faq-section .wrap { text-align: center; }
+.faq-section h2, .faq-section .sub { margin-left: auto; margin-right: auto; }
+.faq-section .faq { margin: 0 auto; text-align: left; }
+
+@media (max-width: 640px) {
+  .stack-card {
+    top: calc(64px + var(--i) * 10px);
+    min-height: 260px; padding: 30px 26px; margin-bottom: 20px;
+  }
+  .stack-card p { font-size: 16.5px; }
+  .carousel-controls { gap: 12px; }
+  .carousel-btn { width: 44px; height: 44px; }
+}

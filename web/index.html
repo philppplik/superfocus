@@ -25,11 +25,6 @@
   :is(#access, #access-overlay).blood-focus:not(.no-shapes) button:focus-visible { outline: none }
   :is(#access, #access-overlay).pointer-focus :is(input, button):focus { outline: none }
   #status, #stats, #counter, #renderer { display: none }
-  #storage-bar { display: flex; gap: 12px; align-items: center; justify-content: space-between;
-    padding: 10px 4px 14px; color: #8a8a90; font-size: 13px }
-  #storage-reset { background: none; border: 1px solid #2c2c30; color: #b9b9bf;
-    border-radius: 8px; padding: 5px 10px; cursor: pointer; font: inherit }
-  #storage-reset:hover { color: #edeef0; border-color: #44444a }
   #error { color: #ffb6b5; padding: 16px; overflow-wrap: anywhere }
 </style>
 <main>
@@ -40,13 +35,7 @@
     <div id="access"></div>
   </div>
   <p id="error" role="alert" hidden></p>
-  <footer>
-    <span id="stats"></span><span id="renderer"></span>
-    <p id="storage-bar">
-      <span id="storage-hint">Your data stays stored locally in this browser.</span>
-      <button id="storage-reset" type="button">Reset sample data</button>
-    </p>
-  </footer>
+  <footer><span id="stats"></span><span id="renderer"></span></footer>
 </main>
 <script type="module" src="storage.js"></script>
 </html>

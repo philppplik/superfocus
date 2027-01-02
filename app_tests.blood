@@ -397,3 +397,21 @@ test "now marker position clamps to the visible day" {
     assert now_permille(1410) == 1000
     assert seed_model(4).now_min == 630
 }
+
+test "reset sample data needs two taps and restores samples" {
+    let s = seed_model(2)
+    apply(mut s, Msg.OnboardSkip)
+    s.goals = [Goal { id: 9, name: "Mine", color: 0, archived: false, base_secs: 0 }]
+    s.tasks = []
+    s.week_start_current = "2027-01-04"
+    apply(mut s, Msg.ResetSampleData)
+    assert s.reset_armed
+    assert s.goals.len() == 1
+    apply(mut s, Msg.ResetSampleData)
+    assert !s.reset_armed
+    assert !s.onboarded
+    assert s.goals.len() == 4
+    assert s.tasks.len() > 10
+    assert s.week_plan.week_start == "2027-01-04"
+    assert s.dirty
+}

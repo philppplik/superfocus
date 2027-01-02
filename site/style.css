@@ -98,7 +98,6 @@ section .sub { color: var(--muted); font-size: 18px; max-width: 640px; margin: 0
   background: var(--ink-2); border: 1px solid var(--line-soft);
   border-radius: var(--radius); padding: 28px;
 }
-.card .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--iris-light); margin-bottom: 18px; }
 .card h3 { margin: 0 0 8px; font-size: 18px; letter-spacing: -0.01em; }
 .card p { margin: 0; color: var(--muted); font-size: 15.5px; }
 
@@ -106,7 +105,7 @@ section .sub { color: var(--muted); font-size: 18px; max-width: 640px; margin: 0
 .step { padding: 4px 8px 4px 0; }
 .step .num {
   display: inline-flex; align-items: center; justify-content: center;
-  width: 34px; height: 34px; border-radius: 50%;
+  width: 34px; height: 34px; border-radius: 10px;
   border: 1px solid var(--line); color: var(--iris-light);
   font-weight: 650; font-size: 15px; margin-bottom: 18px;
 }
@@ -208,7 +207,7 @@ footer { border-top: 1px solid var(--line-soft); padding: 48px 0 56px; }
 }
 .step-num {
   position: absolute; top: -8px; right: -8px; width: 20px; height: 20px;
-  border-radius: 50%; background: var(--iris); color: #fff;
+  border-radius: 7px; background: var(--iris); color: #fff;
   font-size: 12px; font-weight: 650; display: flex; align-items: center; justify-content: center;
 }
 .btn, .nav .cta { display: inline-flex; align-items: center; gap: 8px; }

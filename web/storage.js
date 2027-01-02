@@ -21,8 +21,9 @@ let saveTimer = 0
 let clockTimer = 0
 
 function hint(text) {
-  const el = document.getElementById('storage-hint')
-  if (el) el.textContent = text
+  // The storage note lives in the app Settings now; keep save
+  // problems visible in the console instead of a wrapper bar.
+  console.warn('Superfocus:', text)
 }
 
 function alloc(bytes) {
@@ -156,20 +157,6 @@ function openWithStorage(exports, width, height, reducedFlag) {
     if (document.visibilityState === 'hidden') saveNow()
   })
   return handle
-}
-
-const resetButton = document.getElementById('storage-reset')
-if (resetButton) {
-  resetButton.addEventListener('click', () => {
-    if (!confirm('Delete the saved Superfocus data in this browser and restart with the sample data?')) return
-    clearInterval(saveTimer)
-    clearInterval(clockTimer)
-    lastSaved = null
-    try {
-      localStorage.removeItem(STORAGE_KEY)
-    } catch {}
-    location.reload()
-  })
 }
 
 // host.js starts itself as soon as it sees a #surface element.

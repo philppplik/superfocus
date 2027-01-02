@@ -49,6 +49,8 @@ control: `N` new task, `F` focus, `Ctrl/Cmd+Enter` complete in focus,
 The web version runs as WebAssembly in any current browser: Windows,
 macOS, Linux, and mobile. Pushes to `main` deploy it to GitHub Pages.
 
+Live site: https://superfocus.philipp-paulik.de.
+
 Run it locally:
 
 ```sh

@@ -116,3 +116,27 @@ requirement was a genuinely free resource. Listed for completeness.
 Ranking for Superfocus stays: Cloudflare Workers + D1 first,
 Firebase Spark second, Neon plus a Worker third, Oracle if a real
 free VPS is ever wanted for several projects at once.
+
+## Smaller providers checked 2027-01-02
+
+- TiDB Cloud Starter: MySQL-compatible, 5 GiB row plus 5 GiB
+  columnar per instance, up to 5 instances, 50M request units per
+  instance per month, scales to zero, no card, no pause rule found.
+  Generous, but needs an API layer like Neon.
+- Prisma Postgres: 2 GB, 200,000 operations per month, free tier
+  alongside Neon in current comparisons. Needs an API layer.
+- MongoDB Atlas Free (M0): 512 MB, no card, no expiry, but pauses
+  after 30 days with zero connections. Resume in the UI.
+- Upstash Redis Free: 250 MB, 500,000 commands per month, but a
+  free database unused for about 30 days is deleted.
+- Back4App Free: Parse backend, 25,000 requests per month, 250 MB
+  database, USA region only, no backups. Too small for sync.
+- PocketHost free Hacker plan retires 6 February 2027. PocketBase
+  Cloud Free: 1 instance, 500 MB, card after 7 days, pauses after
+  30 days without traffic. PocketBase self-hosted stays free.
+- Keep-alive pings: Supabase counts real database activity, so a
+  scheduled query can work, with no guarantee and against the
+  purpose of the rule; GitHub disables scheduled workflows in
+  public repos after 60 days without repo activity. Appwrite
+  counts only console development activity, traffic does not help,
+  and faking console activity would circumvent the rule. Not used.

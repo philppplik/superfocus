@@ -118,7 +118,7 @@ priv fn check_btn(mut v: ui.View<Msg>, p: Pal, key: str, done: bool, c: ui.Color
         hover_bg: .Some(ui.Color.over_srgb(p.surface, c, 0.25)),
         border: .Some(if done { ui.Color.over_srgb(p.surface, c, 0.10) } else { p.border }), border_w: 1.0,
         color: .Some(if done { p.bg } else { p.dim }),
-        radius: 11.0, pad: ui.Insets.all(0.0),
+        radius: 7.0, pad: ui.Insets.all(0.0),
         font: ui.Font.sized(11.0, ui.FACE_SEMIBOLD),
         text_align: .Some(.Center),
     })
@@ -126,14 +126,14 @@ priv fn check_btn(mut v: ui.View<Msg>, p: Pal, key: str, done: bool, c: ui.Color
 }
 
 priv fn pill(s: Model, mut v: ui.View<Msg>, p: Pal, key: str, g: Goal) {
+    let c = goal_color(g.color)
     let st = v.style(ui.Style {
-        radius: 999.0, border: .Some(p.border), border_w: 1.0,
+        bg: .Some(ui.Color.over_srgb(p.surface, c, 0.16)),
+        radius: 999.0, border: .Some(ui.Color.over_srgb(p.surface, c, 0.10)), border_w: 1.0,
         pad: ui.Insets.xy(9.0, 3.0),
     })
-    v.row(key, ui.Box { style: st, w: .Hug, align: .Center, gap: 6.0 }) { mut v =>
-        let dot = v.style(ui.Style { bg: .Some(goal_color(g.color)), radius: 3.5 })
-        v.rect("dot", ui.Box { style: dot, w: .Fixed { pt: 7.0 }, h: .Fixed { pt: 7.0 } })
-        v.text("name", short_title(g.name, if s.compact { 6 } else { 24 }), txt(mut v, p.muted, 11.5, ui.FACE_REGULAR))
+    v.row(key, ui.Box { style: st, w: .Hug, align: .Center }) { mut v =>
+        v.text("name", short_title(g.name, if s.compact { 4 } else { 24 }), txt(mut v, p.text, 11.5, ui.FACE_MEDIUM))
     }
 }
 
@@ -164,15 +164,11 @@ priv fn icon(mut v: ui.View<Msg>, key: str, kind: u64, size: f32, ink: ui.Color)
             0 => {
                 c.arc(pt24(12.0, 12.0, k), 9.0 * k, 0.0, 6.2832, st)
                 c.arc(pt24(12.0, 12.0, k), 5.0 * k, 0.0, 6.2832, st)
-                c.arc(pt24(12.0, 12.0, k), 1.2 * k, 0.0, 6.2832, st)
             }
             1 => {
-                c.line(pt24(8.0, 6.0, k), pt24(21.0, 6.0, k), st)
-                c.line(pt24(8.0, 12.0, k), pt24(21.0, 12.0, k), st)
-                c.line(pt24(8.0, 18.0, k), pt24(21.0, 18.0, k), st)
-                c.line(pt24(3.5, 6.0, k), pt24(4.5, 6.0, k), st)
-                c.line(pt24(3.5, 12.0, k), pt24(4.5, 12.0, k), st)
-                c.line(pt24(3.5, 18.0, k), pt24(4.5, 18.0, k), st)
+                c.line(pt24(4.0, 6.0, k), pt24(21.0, 6.0, k), st)
+                c.line(pt24(4.0, 12.0, k), pt24(17.0, 12.0, k), st)
+                c.line(pt24(4.0, 18.0, k), pt24(21.0, 18.0, k), st)
             }
             2 => {
                 c.line(pt24(5.0, 4.0, k), pt24(19.0, 4.0, k), st)
@@ -338,19 +334,18 @@ priv fn task_card(s: Model, p: Pal, t: Task, mut v: ui.View<Msg>) {
                 check_btn(mut v, p, "check", t.done, c, Msg.ToggleDone(t.id))
                 pill(s, mut v, p, "pill", g)
                 if t.outcome_id != 0 {
-                    let om = v.style(ui.Style { bg: .Some(p.accent), radius: 3.0 })
-                    v.rect("omark", ui.Box { style: om, w: .Fixed { pt: 6.0 }, h: .Fixed { pt: 6.0 } })
+                    v.text_box("omark", "Outcome", .Fixed { pt: 54.0 }, .Hug, txt(mut v, p.accent, 11.0, ui.FACE_MEDIUM))
                 }
                 if t.secs > 0 || running {
                     let tc = if running { p.accent } else { p.muted }
                     let tst = v.style(ui.Style {
                         color: .Some(tc), font: ui.Font.sized(13.0, ui.FACE_TABULAR_MONO),
                     })
-                    v.text_box("time", fmt_timer(t.secs), .Fixed { pt: 66.0 }, .Hug, tst)
+                    v.text_box("time", fmt_timer(t.secs), .Fixed { pt: if s.compact { 56.0 } else { 66.0 } }, .Hug, tst)
                 }
                 if !t.done {
                     icon_btn(mut v, p, "play", if running { 16 } else { 15 }, if running { "Pause" } else { "Start" }, 0, Msg.PlayPause(t.id))
-                    small_btn(mut v, p, "focus", "Focus", Msg.OpenFocus(t.id))
+                    if !s.compact { small_btn(mut v, p, "focus", "Focus", Msg.OpenFocus(t.id)) }
                 }
                 v.space()
                 if t.done {
@@ -419,8 +414,6 @@ priv fn timeline(s: Model, p: Pal, mut v: ui.View<Msg>) {
                                 else { ui.Color.over_srgb(p.surface, p.accent, 0.55) }
                             let nst = v.style(ui.Style { overlay: true, blocks_input: false })
                             v.row("now", ui.Box { style: nst, w: .Fill, align: .Center, gap: 6.0, pad: ui.Insets { top: top } }) { mut v =>
-                                let dot = v.style(ui.Style { bg: .Some(ink), radius: 3.5 })
-                                v.rect("ndot", ui.Box { style: dot, w: .Fixed { pt: 7.0 }, h: .Fixed { pt: 7.0 } })
                                 let nl = v.style(ui.Style { bg: .Some(ink) })
                                 v.rect("nline", ui.Box { style: nl, w: .Fill, h: .Fixed { pt: 2.0 } })
                                 let chip = v.style(ui.Style {
@@ -454,18 +447,17 @@ priv fn today_body(s: Model, p: Pal, mut v: ui.View<Msg>) {
                 let g = s.goals[i]
                 if !g.archived {
                     let sel = s.draft_goal == g.id
+                    let gc = goal_color(g.color)
                     let cst = v.style(ui.Style {
-                        bg: .Some(if sel { p.surface2 } else { ui.Color.clear() }),
-                        hover_bg: .Some(p.surface2),
-                        border: .Some(if sel { ui.Color.over_srgb(p.surface, p.accent, 0.10) } else { p.border }),
+                        bg: .Some(ui.Color.over_srgb(p.surface, gc, if sel { 0.24 } else { 0.09 })),
+                        hover_bg: .Some(ui.Color.over_srgb(p.surface, gc, 0.18)),
+                        border: .Some(if sel { ui.Color.over_srgb(p.surface, gc, 0.10) } else { p.border }),
                         border_w: 1.0, radius: 999.0, pad: ui.Insets.xy(10.0, 4.0),
                         color: .Some(if sel { p.text } else { p.muted }),
                         font: ui.Font.sized(12.0, ui.FACE_REGULAR),
                     })
-                    v.row("chip${g.id}", ui.Box { style: cst, w: .Hug, align: .Center, gap: 7.0 }) { mut v =>
+                    v.row("chip${g.id}", ui.Box { style: cst, w: .Hug, align: .Center }) { mut v =>
                         v.on_click(Msg.PickGoal(g.id))
-                        let cdot = v.style(ui.Style { bg: .Some(goal_color(g.color)), radius: 3.5 })
-                        v.rect("cdot", ui.Box { style: cdot, w: .Fixed { pt: 7.0 }, h: .Fixed { pt: 7.0 } })
                         v.text("cname", short_title(g.name, if s.compact { 7 } else { 22 }), txt(mut v, if sel { p.text } else { p.muted }, 12.0, ui.FACE_REGULAR))
                     }
                 }
@@ -502,7 +494,7 @@ priv fn view_today(s: Model, p: Pal, mut v: ui.View<Msg>) {
     let week = week_total_secs(s)
     let goal_secs = s.week_goal_h * 3600
     v.row("head", ui.Box { align: .Center, gap: 16.0 }) { mut v =>
-        v.text("date", s.date_label, txt(mut v, p.text, if s.compact { 21.0 } else { 33.0 }, ui.FACE_SEMIBOLD))
+        v.text("date", s.date_label, txt(mut v, p.text, if s.compact { 19.0 } else { 33.0 }, ui.FACE_SEMIBOLD))
         v.space()
         v.col("stats", ui.Box { w: .Hug, gap: 5.0, align: .End }) { mut v =>
             v.row("today-row", ui.Box { w: .Hug, align: .Baseline, gap: 7.0 }) { mut v =>
@@ -519,10 +511,12 @@ priv fn view_today(s: Model, p: Pal, mut v: ui.View<Msg>) {
             for i in 0..s.week_plan.outcomes.len() {
                 let o = s.week_plan.outcomes[i]
                 let g = goal_at(s, o.goal_id)
-                v.row("ol${o.id}", ui.Box { w: .Hug, align: .Center, gap: 7.0 }) { mut v =>
-                    let dot = v.style(ui.Style { bg: .Some(goal_color(g.color)), radius: 3.5 })
-                    v.rect("oldot", ui.Box { style: dot, w: .Fixed { pt: 7.0 }, h: .Fixed { pt: 7.0 } })
-                    v.text("oltitle", short_title(o.title, if s.compact { 6 } else { 34 }), txt(mut v, if o.state == 1 { p.dim } else { p.muted }, 12.5, ui.FACE_MEDIUM))
+                let ost = v.style(ui.Style {
+                    bg: .Some(ui.Color.over_srgb(p.surface, goal_color(g.color), 0.13)),
+                    radius: 999.0, pad: ui.Insets.xy(10.0, 4.0),
+                })
+                v.row("ol${o.id}", ui.Box { style: ost, w: .Hug, align: .Center }) { mut v =>
+                    v.text("oltitle", short_title(o.title, if s.compact { 6 } else { 34 }), txt(mut v, if o.state == 1 { p.dim } else { p.text }, 12.5, ui.FACE_MEDIUM))
                 }
             }
             v.space()
@@ -571,18 +565,16 @@ priv fn view_today(s: Model, p: Pal, mut v: ui.View<Msg>) {
 priv fn mini_card(s: Model, p: Pal, t: Task, mut v: ui.View<Msg>) {
     let g = goal_at(s, t.goal_id)
     let c = goal_color(g.color)
-    let st = card_st(mut v, p, s.running_id == t.id)
+    let st = v.style(ui.Style {
+        bg: .Some(ui.Color.over_srgb(p.surface, c, 0.07)), radius: 12.0, clip_children: true,
+        border: .Some(if s.running_id == t.id { ui.Color.over_srgb(p.surface, p.accent, 0.10) } else { p.border }),
+        border_w: 1.0,
+    })
     v.col("mini${t.id}", ui.Box { style: st }) { mut v =>
         v.col("body", ui.Box { pad: ui.Insets.xy(8.0, 8.0), gap: 6.0 }) { mut v =>
-            v.row("title-row", ui.Box { align: .Center, gap: 7.0 }) { mut v =>
-                let dot = v.style(ui.Style { bg: .Some(c), radius: 3.0 })
-                v.rect("dot", ui.Box { style: dot, w: .Fixed { pt: 6.0 }, h: .Fixed { pt: 6.0 } })
-                v.text("title", short_title(t.title, 24), txt(mut v, if t.done { p.dim } else { p.text }, 12.5, ui.FACE_MEDIUM))
-                v.space()
-                if t.outcome_id != 0 {
-                    let om = v.style(ui.Style { bg: .Some(p.accent), radius: 3.0 })
-                    v.rect("omark", ui.Box { style: om, w: .Fixed { pt: 6.0 }, h: .Fixed { pt: 6.0 } })
-                }
+            v.text("title", short_title(t.title, 24), txt(mut v, if t.done { p.dim } else { p.text }, 12.5, ui.FACE_MEDIUM))
+            if t.outcome_id != 0 {
+                v.text("omark", "Outcome", txt(mut v, p.accent, 10.5, ui.FACE_MEDIUM))
             }
             v.row("meta", ui.Box { align: .Center, gap: 2.0 }) { mut v =>
                 check_btn(mut v, p, "check", t.done, c, Msg.ToggleDone(t.id))
@@ -611,9 +603,11 @@ priv fn week_header(s: Model, p: Pal, mut v: ui.View<Msg>) {
             for i in 0..s.week_plan.outcomes.len() {
                 let o = s.week_plan.outcomes[i]
                 let g = goal_at(s, o.goal_id)
-                v.row("outcome${o.id}", ui.Box { align: .Center, gap: 8.0 }) { mut v =>
-                    let dot = v.style(ui.Style { bg: .Some(goal_color(g.color)), radius: 3.5 })
-                    v.rect("odot", ui.Box { style: dot, w: .Fixed { pt: 7.0 }, h: .Fixed { pt: 7.0 } })
+                let ost = v.style(ui.Style {
+                    bg: .Some(ui.Color.over_srgb(p.surface, goal_color(g.color), 0.13)),
+                    radius: 999.0, pad: ui.Insets.xy(11.0, 5.0),
+                })
+                v.row("outcome${o.id}", ui.Box { style: ost, w: .Hug, align: .Center, gap: 8.0 }) { mut v =>
                     v.text("otitle", short_title(o.title, 42), txt(mut v, if o.state == 1 { p.dim } else { p.text }, 13.0, ui.FACE_MEDIUM))
                     if o.state == 1 {
                         v.text("ostate", "done", txt(mut v, p.dim, 11.5, ui.FACE_REGULAR))
@@ -633,15 +627,19 @@ priv fn week_header(s: Model, p: Pal, mut v: ui.View<Msg>) {
         }
         }
         if s.settings.budget_mode != 2 {
-        v.col("budgets", ui.Box { gap: 6.0 }) { mut v =>
+        v.col("budgets", ui.Box { w: .Fixed { pt: 270.0 }, gap: 6.0 }) { mut v =>
             v.text("bud-label", "Budgets", txt(mut v, p.muted, 12.5, ui.FACE_MEDIUM))
-            v.row("bud-row", ui.Box { gap: 14.0 }) { mut v =>
+            v.col("bud-row", ui.Box { gap: 6.0 }) { mut v =>
                 for i in 0..s.goals.len() {
                     let g = s.goals[i]
                     if !g.archived {
-                        v.row("bud${g.id}", ui.Box { w: .Hug, align: .Center, gap: 5.0 }) { mut v =>
-                            let dot = v.style(ui.Style { bg: .Some(goal_color(g.color)), radius: 3.0 })
-                            v.rect("bdot", ui.Box { style: dot, w: .Fixed { pt: 6.0 }, h: .Fixed { pt: 6.0 } })
+                        let bst = v.style(ui.Style {
+                            bg: .Some(ui.Color.over_srgb(p.surface, goal_color(g.color), 0.13)),
+                            radius: 999.0, pad: ui.Insets.xy(9.0, 3.0),
+                        })
+                        v.row("bud${g.id}", ui.Box { style: bst, w: .Fill, align: .Center, gap: 5.0 }) { mut v =>
+                            v.text("bname", short_title(g.name, 20), txt(mut v, p.text, 12.0, ui.FACE_MEDIUM))
+                            v.space()
                             v.text("bval", fmt_min(budget_min(s, g.id)), txt(mut v, p.text, 12.5, ui.FACE_MEDIUM))
                             small_btn(mut v, p, "bminus", "−", Msg.BudgetStep(g.id, 0))
                             small_btn(mut v, p, "bplus", "+", Msg.BudgetStep(g.id, 1))
@@ -758,8 +756,6 @@ priv fn view_plan(s: Model, p: Pal, mut v: ui.View<Msg>) {
                             let dl = v.style(ui.Style { bg: .Some(ink) })
                             v.rect("now-done", ui.Box { style: dl, w: .Fixed { pt: done_w }, h: .Fixed { pt: 2.0 } })
                         }
-                        let dot = v.style(ui.Style { bg: .Some(ink), radius: 3.5 })
-                        v.rect("now-dot", ui.Box { style: dot, w: .Fixed { pt: 7.0 }, h: .Fixed { pt: 7.0 } })
                         let rest = v.style(ui.Style { bg: .Some(p.line) })
                         v.rect("now-rest", ui.Box { style: rest, w: .Fill, h: .Fixed { pt: 1.0 } })
                         v.text("now-label", fmt_clock(s.now_min), txt(mut v, ink, 10.5, ui.FACE_TABULAR_MONO))
@@ -834,9 +830,13 @@ priv fn view_goals(s: Model, p: Pal, mut v: ui.View<Msg>) {
                             })
                             v.col("goal${g.id}", ui.Box { style: gst, w: .Fill, gap: 12.0 }) { mut v =>
                                 v.row("ghead", ui.Box { align: .Center, gap: 10.0 }) { mut v =>
-                                    let dot = v.style(ui.Style { bg: .Some(goal_color(g.color)), radius: 5.0 })
-                                    v.rect("gdot", ui.Box { style: dot, w: .Fixed { pt: 10.0 }, h: .Fixed { pt: 10.0 } })
-                                    v.text("gname", g.name, txt(mut v, p.text, 17.0, ui.FACE_SEMIBOLD))
+                                    let nst = v.style(ui.Style {
+                                        bg: .Some(ui.Color.over_srgb(p.surface, goal_color(g.color), 0.16)),
+                                        radius: 999.0, pad: ui.Insets.xy(12.0, 5.0),
+                                    })
+                                    v.col("gname-wrap", ui.Box { style: nst, w: .Hug }) { mut v =>
+                                        v.text("gname", g.name, txt(mut v, p.text, 17.0, ui.FACE_SEMIBOLD))
+                                    }
                                     v.space()
                                     small_btn(mut v, p, "arch", if g.archived { "Restore" } else { "Archive" }, Msg.ArchiveGoal(g.id))
                                 }
@@ -848,7 +848,7 @@ priv fn view_goals(s: Model, p: Pal, mut v: ui.View<Msg>) {
                                     }
                                 }
                                 bar(mut v, p, "gbar", secs.to_f32() / (s.week_goal_h * 3600).to_f32(), 520.0, 7.0, goal_color(g.color))
-                                v.text("gmeta", "${open} open · ${done} done · budget ${fmt_min(budget_min(s, g.id))}", txt(mut v, p.dim, 12.0, ui.FACE_REGULAR))
+                                v.text("gmeta", "${open} open, ${done} done, budget ${fmt_min(budget_min(s, g.id))}", txt(mut v, p.dim, 12.0, ui.FACE_REGULAR))
                             }
                         } else {
                             v.spacer("gempty${r}-${cix}", .Fill, .Hug)
@@ -869,7 +869,7 @@ priv fn view_goals(s: Model, p: Pal, mut v: ui.View<Msg>) {
                     for ci in 0..6u64 {
                         let sel = s.goal_color == ci
                         let sw = v.style(ui.Style {
-                            bg: .Some(goal_color(ci)), radius: 13.0,
+                            bg: .Some(goal_color(ci)), radius: 8.0,
                             border: .Some(if sel { ui.Color.over_srgb(p.surface, p.text, 0.10) } else { ui.Color.clear() }), border_w: 1.0,
                             pad: ui.Insets.all(0.0), color: .Some(p.bg),
                             font: ui.Font.sized(12.0, ui.FACE_SEMIBOLD), text_align: .Some(.Center),
@@ -971,9 +971,14 @@ priv fn view_review(s: Model, p: Pal, mut v: ui.View<Msg>) {
                         let g = s.goals[best]
                         let secs = best_secs
                         v.row("grow${g.id}", ui.Box { align: .Center, gap: 10.0 }) { mut v =>
-                            let dot = v.style(ui.Style { bg: .Some(goal_color(g.color)), radius: 3.5 })
-                            v.rect("gdot", ui.Box { style: dot, w: .Fixed { pt: 7.0 }, h: .Fixed { pt: 7.0 } })
-                            v.text_box("gname", short_title(g.name, 26), .Fixed { pt: 176.0 }, .Hug, txt(mut v, p.muted, 12.5, ui.FACE_REGULAR))
+                            let nst = v.style(ui.Style {
+                                bg: .Some(ui.Color.over_srgb(p.surface, goal_color(g.color), 0.14)),
+                                radius: 999.0, pad: ui.Insets.xy(9.0, 3.0),
+                                color: .Some(p.text), font: ui.Font.sized(12.5, ui.FACE_MEDIUM),
+                            })
+                            v.col("gname-wrap", ui.Box { style: nst, w: .Fixed { pt: 193.0 } }) { mut v =>
+                                v.text("gname", short_title(g.name, 26), txt(mut v, p.text, 12.5, ui.FACE_MEDIUM))
+                            }
                             bar(mut v, p, "gbar", secs.to_f32() / week.to_f32(), 168.0, 7.0, goal_color(g.color))
                             let vst = v.style(ui.Style {
                                 color: .Some(p.text), font: ui.Font.sized(12.5, ui.FACE_MEDIUM),
@@ -996,9 +1001,14 @@ priv fn view_review(s: Model, p: Pal, mut v: ui.View<Msg>) {
                         let bud = budget_min(s, g.id)
                         let tracked = goal_week_secs(s, g.id) / 60
                         v.row("pc${g.id}", ui.Box { align: .Center, gap: 10.0 }) { mut v =>
-                            let dot = v.style(ui.Style { bg: .Some(goal_color(g.color)), radius: 3.5 })
-                            v.rect("pcdot", ui.Box { style: dot, w: .Fixed { pt: 7.0 }, h: .Fixed { pt: 7.0 } })
-                            v.text_box("pcname", short_title(g.name, 24), .Fixed { pt: 150.0 }, .Hug, txt(mut v, p.muted, 12.5, ui.FACE_REGULAR))
+                            let nst = v.style(ui.Style {
+                                bg: .Some(ui.Color.over_srgb(p.surface, goal_color(g.color), 0.14)),
+                                radius: 999.0, pad: ui.Insets.xy(9.0, 3.0),
+                                color: .Some(p.text), font: ui.Font.sized(12.5, ui.FACE_MEDIUM),
+                            })
+                            v.col("pcname-wrap", ui.Box { style: nst, w: .Fixed { pt: 167.0 } }) { mut v =>
+                                v.text("pcname", short_title(g.name, 24), txt(mut v, p.text, 12.5, ui.FACE_MEDIUM))
+                            }
                             v.text("pcval", "${fmt_min(tracked)} of ${fmt_min(bud)}", txt(mut v, p.text, 12.5, ui.FACE_MEDIUM))
                         }
                     }
@@ -1039,12 +1049,9 @@ priv fn cal_chip(s: Model, p: Pal, t: Task, mut v: ui.View<Msg>) {
         opacity: if t.done { 0.55 } else { 1.0 },
     })
     v.row("chip${t.id}", ui.Box { style: st, align: .Center, gap: 6.0 }) { mut v =>
-        let dot = v.style(ui.Style { bg: .Some(c), radius: 2.5 })
-        v.rect("cdot", ui.Box { style: dot, w: .Fixed { pt: 5.0 }, h: .Fixed { pt: 5.0 } })
-        v.text("ctitle", short_title(t.title, 18), txt(mut v, if t.done { p.muted } else { p.text }, 11.0, ui.FACE_REGULAR))
+        v.text("ctitle", short_title(t.title, if t.outcome_id != 0 { 12 } else { 18 }), txt(mut v, if t.done { p.muted } else { p.text }, 11.0, ui.FACE_REGULAR))
         if t.outcome_id != 0 {
-            let om = v.style(ui.Style { bg: .Some(p.accent), radius: 2.5 })
-            v.rect("comark", ui.Box { style: om, w: .Fixed { pt: 5.0 }, h: .Fixed { pt: 5.0 } })
+            v.text("comark", "Outcome", txt(mut v, p.accent, 10.0, ui.FACE_MEDIUM))
         }
     }
 }
@@ -1156,8 +1163,7 @@ priv fn view_calendar(s: Model, p: Pal, mut v: ui.View<Msg>) {
 priv fn carry_row(s: Model, p: Pal, t: Task, mut v: ui.View<Msg>) {
     v.row("carry${t.id}", ui.Box { align: .Center, gap: 10.0 }) { mut v =>
         let g = goal_at(s, t.goal_id)
-        let dot = v.style(ui.Style { bg: .Some(goal_color(g.color)), radius: 3.5 })
-        v.rect("cdot", ui.Box { style: dot, w: .Fixed { pt: 7.0 }, h: .Fixed { pt: 7.0 } })
+        pill(s, mut v, p, "cpill", g)
         v.text("ctitle", short_title(t.title, 44), txt(mut v, p.text, 13.5, ui.FACE_REGULAR))
         if t.estimate_min > 0 {
             v.text("cest", fmt_min(t.estimate_min), txt(mut v, p.dim, 12.0, ui.FACE_REGULAR))
@@ -1188,14 +1194,10 @@ priv fn ritual_sheet(s: Model, p: Pal, mut v: ui.View<Msg>) {
             v.row("rhead", ui.Box { align: .Center, gap: 10.0 }) { mut v =>
                 v.text("rtitle", title, txt(mut v, p.text, 26.0, ui.FACE_SEMIBOLD))
                 v.space()
-                for i in 0..total_steps {
-                    let dot = v.style(ui.Style {
-                        bg: .Some(if i == s.ritual_step { p.accent } else { p.track }), radius: 3.5,
-                    })
-                    v.rect("rdot${i}", ui.Box { style: dot, w: .Fixed { pt: 7.0 }, h: .Fixed { pt: 7.0 } })
-                }
+                v.text("rstep", "Step ${s.ritual_step + 1} of ${total_steps}", txt(mut v, p.dim, 12.5, ui.FACE_REGULAR))
                 small_btn(mut v, p, "r-close", "Close ✕", Msg.CloseRitual)
             }
+            bar(mut v, p, "rprogress", (s.ritual_step + 1).to_f32() / total_steps.to_f32(), if s.compact { 300.0 } else { 620.0 }, 5.0, p.accent)
             if monday {
                 match s.ritual_step {
                     0 => {
@@ -1253,9 +1255,14 @@ priv fn ritual_sheet(s: Model, p: Pal, mut v: ui.View<Msg>) {
                             let g = s.goals[i]
                             if !g.archived {
                                 v.row("rbd${g.id}", ui.Box { align: .Center, gap: 10.0 }) { mut v =>
-                                    let dot = v.style(ui.Style { bg: .Some(goal_color(g.color)), radius: 3.5 })
-                                    v.rect("rbddot", ui.Box { style: dot, w: .Fixed { pt: 7.0 }, h: .Fixed { pt: 7.0 } })
-                                    v.text_box("rbdname", short_title(g.name, 30), .Fixed { pt: 240.0 }, .Hug, txt(mut v, p.text, 14.0, ui.FACE_REGULAR))
+                                    let nst = v.style(ui.Style {
+                                        bg: .Some(ui.Color.over_srgb(p.surface, goal_color(g.color), 0.14)),
+                                        radius: 999.0, pad: ui.Insets.xy(10.0, 4.0),
+                                        color: .Some(p.text), font: ui.Font.sized(14.0, ui.FACE_MEDIUM),
+                                    })
+                                    v.col("rbdname-wrap", ui.Box { style: nst, w: .Fixed { pt: 257.0 } }) { mut v =>
+                                        v.text("rbdname", short_title(g.name, 30), txt(mut v, p.text, 14.0, ui.FACE_MEDIUM))
+                                    }
                                     btn(mut v, p, "rbd-minus", "−", 1, Msg.BudgetStep(g.id, 0))
                                     v.text_box("rbdval", fmt_min(budget_min(s, g.id)), .Fixed { pt: 90.0 }, .Hug, txt(mut v, p.text, 14.0, ui.FACE_MEDIUM))
                                     btn(mut v, p, "rbd-plus", "+", 1, Msg.BudgetStep(g.id, 1))
@@ -1351,9 +1358,14 @@ priv fn ritual_sheet(s: Model, p: Pal, mut v: ui.View<Msg>) {
                             let g = s.goals[i]
                             if !g.archived {
                                 v.row("fa${g.id}", ui.Box { align: .Center, gap: 10.0 }) { mut v =>
-                                    let dot = v.style(ui.Style { bg: .Some(goal_color(g.color)), radius: 3.5 })
-                                    v.rect("fadot", ui.Box { style: dot, w: .Fixed { pt: 7.0 }, h: .Fixed { pt: 7.0 } })
-                                    v.text_box("faname", short_title(g.name, 30), .Fixed { pt: 240.0 }, .Hug, txt(mut v, p.text, 14.0, ui.FACE_REGULAR))
+                                    let nst = v.style(ui.Style {
+                                        bg: .Some(ui.Color.over_srgb(p.surface, goal_color(g.color), 0.14)),
+                                        radius: 999.0, pad: ui.Insets.xy(10.0, 4.0),
+                                        color: .Some(p.text), font: ui.Font.sized(14.0, ui.FACE_MEDIUM),
+                                    })
+                                    v.col("faname-wrap", ui.Box { style: nst, w: .Fixed { pt: 257.0 } }) { mut v =>
+                                        v.text("faname", short_title(g.name, 30), txt(mut v, p.text, 14.0, ui.FACE_MEDIUM))
+                                    }
                                     v.text("faval", "${fmt_min(goal_week_secs(s, g.id) / 60)} of ${fmt_min(budget_min(s, g.id))} budget", txt(mut v, p.muted, 13.0, ui.FACE_REGULAR))
                                 }
                             }
@@ -1520,18 +1532,23 @@ priv fn onboarding_sheet(s: Model, p: Pal, mut v: ui.View<Msg>) {
             v.row("ob-head", ui.Box { align: .Center, gap: 8.0 }) { mut v =>
                 v.text("ob-title", titles[s.onboard_step], txt(mut v, p.text, if s.compact { 22.0 } else { 27.0 }, ui.FACE_SEMIBOLD))
                 v.space()
-                for i in 0..10u64 {
-                    let dot = v.style(ui.Style {
-                        bg: .Some(if i == s.onboard_step { p.accent } else { p.track }), radius: 3.5,
-                    })
-                    v.rect("obdot${i}", ui.Box { style: dot, w: .Fixed { pt: 7.0 }, h: .Fixed { pt: 7.0 } })
-                }
+                v.text("ob-step", "Step ${s.onboard_step + 1} of 10", txt(mut v, p.dim, 12.5, ui.FACE_REGULAR))
             }
+            bar(mut v, p, "ob-progress", (s.onboard_step + 1).to_f32() / 10.0, if s.compact { 300.0 } else { 556.0 }, 5.0, p.accent)
             match s.onboard_step {
                 0 => {
-                    v.text("ob-vision", if s.compact { "Connect the week\nto the day." } else { "Connect the week to the day." }, txt(mut v, p.text, if s.compact { 24.0 } else { 30.0 }, ui.FACE_SEMIBOLD))
-                    v.text("ob-vision-sub", if s.compact { "A few weekly outcomes become calm,\nfocused days. Less list management,\nmore finished work." } else { "Superfocus turns a few weekly outcomes into calm, focused days. Less list management, more finished work that matters." }, txt(mut v, p.muted, 15.0, ui.FACE_REGULAR))
-                    v.text("ob-vision-mvp", if s.compact { "Outcomes, budgets, a week list,\nfocus time, a Friday review." } else { "The MVP: outcomes, budgets, a week list, focus time, and a Friday review." }, txt(mut v, p.dim, 13.0, ui.FACE_REGULAR))
+                    if s.compact {
+                        v.text("ob-vision", "Connect the week", txt(mut v, p.text, 24.0, ui.FACE_SEMIBOLD))
+                        v.text("ob-vision-2", "to the day.", txt(mut v, p.text, 24.0, ui.FACE_SEMIBOLD))
+                        v.text("ob-vision-sub", "A few weekly outcomes become", txt(mut v, p.muted, 15.0, ui.FACE_REGULAR))
+                        v.text("ob-vision-sub-2", "calm, focused days.", txt(mut v, p.muted, 15.0, ui.FACE_REGULAR))
+                        v.text("ob-vision-mvp", "Outcomes, budgets, a week list,", txt(mut v, p.dim, 13.0, ui.FACE_REGULAR))
+                        v.text("ob-vision-mvp-2", "focus time, a Friday review.", txt(mut v, p.dim, 13.0, ui.FACE_REGULAR))
+                    } else {
+                        v.text("ob-vision", "Connect the week to the day.", txt(mut v, p.text, 30.0, ui.FACE_SEMIBOLD))
+                        v.text("ob-vision-sub", "Superfocus turns a few weekly outcomes into calm, focused days. Less list management, more finished work that matters.", txt(mut v, p.muted, 15.0, ui.FACE_REGULAR))
+                        v.text("ob-vision-mvp", "The MVP: outcomes, budgets, a week list, focus time, and a Friday review.", txt(mut v, p.dim, 13.0, ui.FACE_REGULAR))
+                    }
                 }
                 1 => {
                     v.text("ob-sub", "Goals, a calm week plan, and focused time. Two minutes of setup.", txt(mut v, p.muted, 14.0, ui.FACE_REGULAR))
@@ -1614,8 +1631,6 @@ priv fn hint_bar(s: Model, p: Pal, key: str, text: str, mut v: ui.View<Msg>) {
         pad: ui.Insets.xy(14.0, 9.0),
     })
     v.row("hint-${key}", ui.Box { style: st, align: .Center, gap: 10.0 }) { mut v =>
-        let dot = v.style(ui.Style { bg: .Some(p.accent), radius: 3.0 })
-        v.rect("hint-dot", ui.Box { style: dot, w: .Fixed { pt: 6.0 }, h: .Fixed { pt: 6.0 } })
         v.text("hint-text", text, txt(mut v, p.muted, 12.5, ui.FACE_REGULAR))
         v.space()
         small_btn(mut v, p, "hint-ok", "Got it", Msg.DismissHint(key.clone()))
@@ -1662,7 +1677,7 @@ priv fn nav_bar(s: Model, p: Pal, mut v: ui.View<Msg>) {
             icon_btn(mut v, p, "settings-btn", 7, "Settings", 0, Msg.OpenSettings)
         }
         let av = v.style(ui.Style {
-            bg: .Some(p.accent), color: .Some(p.on_accent), radius: 14.0,
+            bg: .Some(p.accent), color: .Some(p.on_accent), radius: 9.0,
             pad: ui.Insets.all(0.0), font: ui.Font.sized(13.0, ui.FACE_SEMIBOLD),
             text_align: .Some(.Center),
         })
@@ -1744,14 +1759,14 @@ priv fn palette(s: Model, p: Pal, mut v: ui.View<Msg>) {
                         color: .Some(p.text), font: ui.Font.sized(13.5, ui.FACE_REGULAR),
                         text_align: .Some(.Left),
                     })
-                    v.button_styled("pres${t.id}", "▶  ${short_title(t.title, 44)}   ·   ${short_title(g.name, 24)}", rst, Msg.PalettePick(t.id))
+                    v.button_styled("pres${t.id}", "▶  ${short_title(t.title, 44)}   —   ${short_title(g.name, 24)}", rst, Msg.PalettePick(t.id))
                     shown += 1
                 }
             }
             if shown == 0 {
                 v.text("p-empty", "No open task found.", txt(mut v, p.dim, 13.0, ui.FACE_REGULAR))
             }
-            v.text("p-hints", "1 Today · 2 Plan · 3 Calendar · 4 Focus · 5 Goals · 6 Review", txt(mut v, p.dim, 11.5, ui.FACE_REGULAR))
+            v.text("p-hints", "1 Today, 2 Plan, 3 Calendar, 4 Focus, 5 Goals, 6 Review", txt(mut v, p.dim, 11.5, ui.FACE_REGULAR))
         }
     }
 }
